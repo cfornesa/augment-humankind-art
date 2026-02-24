@@ -1,0 +1,638 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vortex Engine | Sector 7 Simulation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap');
+
+        :root {
+            --glass: rgba(15, 15, 20, 0.8);
+            --accent: #3b82f6;
+            --danger: #ef4444;
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #050505;
+            font-family: 'Outfit', sans-serif;
+            color: white;
+            user-select: none;
+        }
+
+        canvas {
+            display: block;
+            outline: none;
+        }
+
+        .glass-panel {
+            background: var(--glass);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8);
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 4px;
+        }
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: rgba(0, 0, 0, 0.2);
+        }
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 10px;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background: #10b981;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+            box-shadow: 0 0 10px #10b981;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.5; transform: scale(1.2); }
+            100% { opacity: 1; transform: scale(1); }
+        }
+
+        input[type="range"] {
+            -webkit-appearance: none;
+            height: 4px;
+            background: rgba(255,255,255,0.1);
+            border-radius: 5px;
+            outline: none;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 12px;
+            height: 12px;
+            background: var(--accent);
+            border-radius: 50%;
+            cursor: pointer;
+            transition: 0.2s;
+        }
+        input[type="range"]::-webkit-slider-thumb:hover {
+            transform: scale(1.3);
+            box-shadow: 0 0 10px var(--accent);
+        }
+
+        .hud-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            color: rgba(255,255,255,0.5);
+        }
+
+        #ui-layer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+            padding: 1.5rem;
+            z-index: 10;
+        }
+
+        .interactive {
+            pointer-events: auto;
+        }
+
+        #controls-panel {
+            transition: transform 0.4s cubic-bezier(0.16, 1, 0.3, 1), opacity 0.3s ease;
+        }
+
+        #controls-panel.collapsed {
+            transform: translateX(-110%);
+            opacity: 0;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="ui-layer">
+        <!-- Header -->
+        <div class="flex justify-between items-start">
+            <div class="glass-panel p-4 rounded-xl interactive">
+                <div class="flex items-center mb-1">
+                    <span class="status-dot"></span>
+                    <h1 class="text-xs font-bold tracking-widest text-red-500 uppercase">Sector 7 Active Alert</h1>
+                </div>
+                <h2 class="text-2xl font-extrabold tracking-tight">VORTEX ENGINE <span class="text-blue-500 text-sm font-normal">v4.0</span></h2>
+            </div>
+
+            <div class="flex gap-2 interactive">
+                <button id="settings-toggle" class="glass-panel p-3 rounded-xl hover:bg-white/10 transition-colors">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"></path></svg>
+                </button>
+            </div>
+        </div>
+
+        <!-- Controls -->
+        <div id="controls-panel" class="glass-panel w-80 max-h-[80vh] rounded-2xl p-6 interactive overflow-y-auto custom-scrollbar">
+            <section class="mb-6">
+                <label class="hud-label mb-3 block">Navigation Mode</label>
+                <select id="cam-mode" class="w-full bg-white/5 border border-white/10 rounded-lg p-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500">
+                    <option value="cinematic">Cinematic (Fear Cam)</option>
+                    <option value="free">Tactical Orbit (Free)</option>
+                </select>
+            </section>
+
+            <section class="mb-6">
+                <div class="flex justify-between items-center mb-4">
+                    <label class="hud-label">Vortex Intensity</label>
+                </div>
+                
+                <div class="space-y-4">
+                    <div>
+                        <div class="flex justify-between text-[10px] mb-1 opacity-70"><span>PATH SPEED</span><span id="path-speed-val">1.0</span></div>
+                        <input type="range" id="path-speed" min="0" max="3" step="0.1" value="1.0" class="w-full">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[10px] mb-1 opacity-70"><span>ROTATION</span><span id="rot-speed-val">0.05</span></div>
+                        <input type="range" id="rot-speed" min="0" max="0.5" step="0.01" value="0.05" class="w-full">
+                    </div>
+                    <div>
+                        <div class="flex justify-between text-[10px] mb-1 opacity-70"><span>FATALITY RADIUS</span><span id="dest-radius-val">6.0</span></div>
+                        <input type="range" id="dest-radius" min="2" max="15" step="0.5" value="6.0" class="w-full">
+                    </div>
+                </div>
+            </section>
+
+            <section class="mb-6">
+                <label class="hud-label mb-3 block">Environment Styling</label>
+                <div class="grid grid-cols-2 gap-3">
+                    <div class="bg-white/5 p-2 rounded-lg border border-white/5">
+                        <span class="text-[9px] block mb-1 opacity-50 uppercase">Atmosphere</span>
+                        <input type="color" id="col-bg" value="#050505" class="w-full h-8 bg-transparent cursor-pointer rounded">
+                    </div>
+                    <div class="bg-white/5 p-2 rounded-lg border border-white/5">
+                        <span class="text-[9px] block mb-1 opacity-50 uppercase">Vortex</span>
+                        <input type="color" id="col-tornado" value="#555555" class="w-full h-8 bg-transparent cursor-pointer rounded">
+                    </div>
+                    <div class="bg-white/5 p-2 rounded-lg border border-white/5">
+                        <span class="text-[9px] block mb-1 opacity-50 uppercase">Surface</span>
+                        <input type="color" id="col-ground" value="#080808" class="w-full h-8 bg-transparent cursor-pointer rounded">
+                    </div>
+                    <div class="bg-white/5 p-2 rounded-lg border border-white/5">
+                        <span class="text-[9px] block mb-1 opacity-50 uppercase">Infrastructure</span>
+                        <input type="color" id="col-build" value="#222222" class="w-full h-8 bg-transparent cursor-pointer rounded">
+                    </div>
+                </div>
+            </section>
+
+            <section class="mb-6">
+                <div class="flex justify-between text-[10px] mb-1 opacity-70"><span>LIGHTNING FREQUENCY</span><span id="lightning-freq-val">0.02</span></div>
+                <input type="range" id="lightning-freq" min="0" max="0.1" step="0.001" value="0.02" class="w-full">
+            </section>
+
+            <section>
+                <label class="hud-label mb-2 block">City Texture Override</label>
+                <label class="flex items-center justify-center w-full px-4 py-3 bg-blue-600 hover:bg-blue-700 transition-colors rounded-xl cursor-pointer text-sm font-bold gap-2">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>
+                    UPLOAD MAP
+                    <input type="file" id="tex-upload" class="hidden" accept="image/*">
+                </label>
+            </section>
+        </div>
+
+        <!-- Footer Overlay -->
+        <div class="flex justify-between items-end">
+            <div class="glass-panel p-4 rounded-xl">
+                <div class="hud-label">Simulation Metrics</div>
+                <div class="grid grid-cols-2 gap-x-8 gap-y-1 mt-2">
+                    <div class="text-[10px] flex justify-between gap-4"><span>Bldgs:</span> <span class="font-bold">3,600</span></div>
+                    <div class="text-[10px] flex justify-between gap-4"><span>Status:</span> <span class="font-bold text-green-400">NOMINAL</span></div>
+                    <div class="text-[10px] flex justify-between gap-4"><span>Engine:</span> <span class="font-bold">WebGPU Ready</span></div>
+                    <div class="text-[10px] flex justify-between gap-4"><span>Lat:</span> <span id="pos-lat" class="font-bold">0.0</span></div>
+                </div>
+            </div>
+            <div class="glass-panel px-4 py-2 rounded-full text-[10px] tracking-widest uppercase text-white/40">
+                System Time: <span id="sys-time" class="text-white">00:00:00</span>
+            </div>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- Configuration & Constants ---
+        const BUILDING_GRID = 60;
+        const BUILDING_COUNT = BUILDING_GRID * BUILDING_GRID;
+        const SPACING = 2.5;
+        const DEBRIS_COUNT = 600;
+        const PARTICLE_COUNT = 2500;
+
+        // --- State Variables ---
+        let scene, camera, renderer, controls;
+        let tornado, buildings, debrisSystem, ground;
+        let ambientLight, directionalLight, lightningLight;
+        let clock = new THREE.Clock();
+        let time = 0;
+        let tornadoPos = new THREE.Vector3(0, 0, -50);
+        let buildingsData = [];
+        let isDestroyed = new Uint8Array(BUILDING_COUNT);
+        let debrisData = [];
+        
+        // Settings
+        let settings = {
+            camMode: 'cinematic',
+            pathSpeed: 1.0,
+            rotSpeed: 0.05,
+            destRadius: 6.0,
+            lightningFreq: 0.02,
+            colors: {
+                bg: '#050505',
+                tornado: '#555555',
+                ground: '#080808',
+                build: '#222222'
+            }
+        };
+
+        init();
+        animate();
+
+        function init() {
+            // Scene & Camera
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(settings.colors.bg);
+            scene.fog = new THREE.FogExp2(settings.colors.bg, 0.015);
+
+            camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(40, 30, 60);
+
+            // Renderer
+            renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.body.appendChild(renderer.domElement);
+
+            // Controls
+            controls = new OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.05;
+            controls.enabled = false;
+
+            setupLighting();
+            createGround();
+            createBuildings();
+            createTornado();
+            createDebris();
+            setupUIListeners();
+            
+            window.addEventListener('resize', onWindowResize);
+        }
+
+        function setupLighting() {
+            ambientLight = new THREE.AmbientLight(0xffffff, 0.2);
+            scene.add(ambientLight);
+
+            directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+            directionalLight.position.set(50, 100, 50);
+            directionalLight.castShadow = true;
+            directionalLight.shadow.mapSize.set(2048, 2048);
+            directionalLight.shadow.camera.left = -100;
+            directionalLight.shadow.camera.right = 100;
+            directionalLight.shadow.camera.top = 100;
+            directionalLight.shadow.camera.bottom = -100;
+            scene.add(directionalLight);
+
+            lightningLight = new THREE.PointLight(0x88ccff, 0, 300);
+            lightningLight.position.set(0, 100, 0);
+            scene.add(lightningLight);
+        }
+
+        function createGround() {
+            const geo = new THREE.PlaneGeometry(500, 500);
+            const mat = new THREE.MeshStandardMaterial({ color: settings.colors.ground, roughness: 0.8 });
+            ground = new THREE.Mesh(geo, mat);
+            ground.rotation.x = -Math.PI / 2;
+            ground.receiveShadow = true;
+            scene.add(ground);
+        }
+
+        function createBuildings() {
+            const geo = new THREE.BoxGeometry(1, 1, 1);
+            const mat = new THREE.MeshStandardMaterial({ color: settings.colors.build, roughness: 0.5, metalness: 0.2 });
+            buildings = new THREE.InstancedMesh(geo, mat, BUILDING_COUNT);
+            buildings.castShadow = true;
+            buildings.receiveShadow = true;
+
+            const dummy = new THREE.Object3D();
+            let idx = 0;
+            const offset = (BUILDING_GRID * SPACING) / 2;
+
+            for (let i = 0; i < BUILDING_GRID; i++) {
+                for (let j = 0; j < BUILDING_GRID; j++) {
+                    const h = Math.random() * Math.random() * 12 + 2;
+                    const x = i * SPACING - offset;
+                    const z = j * SPACING - offset;
+                    
+                    dummy.position.set(x, h/2, z);
+                    dummy.scale.set(1.5, h, 1.5);
+                    dummy.updateMatrix();
+                    buildings.setMatrixAt(idx, dummy.matrix);
+                    
+                    buildingsData.push({
+                        x, z, h, 
+                        origMatrix: dummy.matrix.clone()
+                    });
+                    idx++;
+                }
+            }
+            scene.add(buildings);
+        }
+
+        function createTornado() {
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(PARTICLE_COUNT * 3);
+            const sizes = new Float32Array(PARTICLE_COUNT);
+
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                const angle = Math.random() * Math.PI * 2;
+                const radius = (i / PARTICLE_COUNT) * 15;
+                const h = (i / PARTICLE_COUNT) * 60;
+                
+                pos[i * 3] = Math.cos(angle) * radius;
+                pos[i * 3 + 1] = h;
+                pos[i * 3 + 2] = Math.sin(angle) * radius;
+                sizes[i] = Math.random() * 2;
+            }
+
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            const mat = new THREE.PointsMaterial({
+                color: settings.colors.tornado,
+                size: 0.4,
+                transparent: true,
+                opacity: 0.6,
+                blending: THREE.AdditiveBlending
+            });
+
+            tornado = new THREE.Points(geo, mat);
+            
+            const coreGlow = new THREE.PointLight(0x4444ff, 2, 40);
+            tornado.add(coreGlow);
+            
+            scene.add(tornado);
+        }
+
+        function createDebris() {
+            const geo = new THREE.BufferGeometry();
+            const pos = new Float32Array(DEBRIS_COUNT * 3);
+            for(let i=0; i<DEBRIS_COUNT*3; i++) pos[i] = -1000; // Hide initially
+
+            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+            const mat = new THREE.PointsMaterial({ color: 0x666666, size: 0.3 });
+            debrisSystem = new THREE.Points(geo, mat);
+            scene.add(debrisSystem);
+
+            for (let i = 0; i < DEBRIS_COUNT; i++) {
+                debrisData.push({
+                    active: false,
+                    vx: 0, vy: 0, vz: 0
+                });
+            }
+        }
+
+        function spawnDebris(x, z) {
+            for (let i = 0; i < 3; i++) { // Spawn a few pieces per building
+                const idx = debrisData.findIndex(d => !d.active);
+                if (idx === -1) return;
+
+                const d = debrisData[idx];
+                d.active = true;
+                const pos = debrisSystem.geometry.attributes.position.array;
+                pos[idx * 3] = x + (Math.random() - 0.5) * 2;
+                pos[idx * 3 + 1] = 1;
+                pos[idx * 3 + 2] = z + (Math.random() - 0.5) * 2;
+                
+                d.vx = (Math.random() - 0.5) * 2;
+                d.vy = Math.random() * 2 + 1;
+                d.vz = (Math.random() - 0.5) * 2;
+            }
+            debrisSystem.geometry.attributes.position.needsUpdate = true;
+        }
+
+        function updateDebris() {
+            const pos = debrisSystem.geometry.attributes.position.array;
+            for (let i = 0; i < DEBRIS_COUNT; i++) {
+                if (!debrisData[i].active) continue;
+
+                const d = debrisData[i];
+                // Physics
+                pos[i * 3] += d.vx;
+                pos[i * 3 + 1] += d.vy;
+                pos[i * 3 + 2] += d.vz;
+
+                d.vy -= 0.08; // Gravity
+                d.vx *= 0.98;
+                d.vz *= 0.98;
+
+                // Suction
+                const dx = tornadoPos.x - pos[i * 3];
+                const dz = tornadoPos.z - pos[i * 3 + 2];
+                const distSq = dx*dx + dz*dz;
+                if (distSq < 400) {
+                    d.vx += dx * 0.01;
+                    d.vz += dz * 0.01;
+                    d.vy += 0.05;
+                }
+
+                if (pos[i * 3 + 1] < 0) {
+                    d.active = false;
+                    pos[i * 3 + 1] = -1000;
+                }
+            }
+            debrisSystem.geometry.attributes.position.needsUpdate = true;
+        }
+
+        function resetSimulation() {
+            time = -5; // Brief pause before movement starts again
+            isDestroyed.fill(0);
+            const dummy = new THREE.Object3D();
+            for (let i = 0; i < BUILDING_COUNT; i++) {
+                buildings.setMatrixAt(i, buildingsData[i].origMatrix);
+            }
+            buildings.instanceMatrix.needsUpdate = true;
+        }
+
+        function updateBuildings() {
+            const dummy = new THREE.Object3D();
+            const radiusSq = settings.destRadius * settings.destRadius;
+            const shakeRadiusSq = (settings.destRadius + 10) * (settings.destRadius + 10);
+
+            for (let i = 0; i < BUILDING_COUNT; i++) {
+                if (isDestroyed[i]) continue;
+
+                const b = buildingsData[i];
+                const dx = b.x - tornadoPos.x;
+                const dz = b.z - tornadoPos.z;
+                const distSq = dx * dx + dz * dz;
+
+                if (distSq < radiusSq) {
+                    isDestroyed[i] = 1;
+                    dummy.position.set(b.x, 0.1, b.z);
+                    dummy.scale.set(1.5, 0.2, 1.5);
+                    dummy.rotation.set(Math.random(), Math.random(), Math.random());
+                    dummy.updateMatrix();
+                    buildings.setMatrixAt(i, dummy.matrix);
+                    spawnDebris(b.x, b.z);
+                    buildings.instanceMatrix.needsUpdate = true;
+                } else if (distSq < shakeRadiusSq) {
+                    // Visual Vibration
+                    const intensity = (1 - (distSq / shakeRadiusSq)) * 0.2;
+                    dummy.position.set(b.x + (Math.random()-0.5)*intensity, b.h/2, b.z + (Math.random()-0.5)*intensity);
+                    dummy.scale.set(1.5, b.h, 1.5);
+                    dummy.updateMatrix();
+                    buildings.setMatrixAt(i, dummy.matrix);
+                    buildings.instanceMatrix.needsUpdate = true;
+                }
+            }
+        }
+
+        function setupUIListeners() {
+            const get = (id) => document.getElementById(id);
+            
+            get('settings-toggle').onclick = () => get('controls-panel').classList.toggle('collapsed');
+            
+            get('cam-mode').onchange = (e) => {
+                settings.camMode = e.target.value;
+                controls.enabled = (settings.camMode === 'free');
+            };
+
+            const sliders = ['path-speed', 'rot-speed', 'dest-radius', 'lightning-freq'];
+            sliders.forEach(id => {
+                get(id).oninput = (e) => {
+                    const val = parseFloat(e.target.value);
+                    settings[id.replace('-', '')] = val; // handle camelCase mapping manually or helper
+                    if(id === 'path-speed') settings.pathSpeed = val;
+                    if(id === 'rot-speed') settings.rotSpeed = val;
+                    if(id === 'dest-radius') settings.destRadius = val;
+                    if(id === 'lightning-freq') settings.lightningFreq = val;
+                    get(id + '-val').textContent = val.toFixed(2);
+                };
+            });
+
+            get('col-bg').oninput = (e) => {
+                const c = e.target.value;
+                scene.background.set(c);
+                scene.fog.color.set(c);
+            };
+            get('col-tornado').oninput = (e) => tornado.material.color.set(e.target.value);
+            get('col-ground').oninput = (e) => ground.material.color.set(e.target.value);
+            get('col-build').oninput = (e) => buildings.material.color.set(e.target.value);
+
+            get('tex-upload').onchange = (e) => {
+                const file = e.target.files[0];
+                if (file) {
+                    const reader = new FileReader();
+                    reader.onload = (event) => {
+                        const loader = new THREE.TextureLoader();
+                        const tex = loader.load(event.target.result);
+                        buildings.material.map = tex;
+                        buildings.material.needsUpdate = true;
+                    };
+                    reader.readAsDataURL(file);
+                }
+            };
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const delta = clock.getDelta();
+            time += delta * settings.pathSpeed;
+
+            // Tornado Movement
+            tornadoPos.x = Math.sin(time * 0.5) * 30 + Math.cos(time * 0.3) * 10;
+            tornadoPos.z = time * 12 - 50;
+            tornado.position.set(tornadoPos.x, 0, tornadoPos.z);
+            
+            if (tornadoPos.z > 80) resetSimulation();
+
+            // Vortex Rotation
+            const pos = tornado.geometry.attributes.position.array;
+            for (let i = 0; i < PARTICLE_COUNT; i++) {
+                const idx = i * 3;
+                const tx = pos[idx];
+                const tz = pos[idx + 2];
+                const angle = settings.rotSpeed + (i / PARTICLE_COUNT) * 0.05;
+                pos[idx] = tx * Math.cos(angle) - tz * Math.sin(angle);
+                pos[idx + 2] = tx * Math.sin(angle) + tz * Math.cos(angle);
+                
+                // Add wobble
+                pos[idx] += Math.sin(time * 2 + i) * 0.05;
+                pos[idx + 2] += Math.cos(time * 2 + i) * 0.05;
+            }
+            tornado.geometry.attributes.position.needsUpdate = true;
+
+            updateBuildings();
+            updateDebris();
+
+            // Lightning
+            if (Math.random() < settings.lightningFreq) {
+                lightningLight.intensity = 50 + Math.random() * 100;
+                scene.background.set(0x222233);
+                setTimeout(() => {
+                    lightningLight.intensity = 0;
+                    scene.background.set(get('col-bg').value);
+                }, 50 + Math.random() * 100);
+            }
+
+            // Camera handling
+            if (settings.camMode === 'cinematic') {
+                const targetCamX = tornadoPos.x + 40;
+                const targetCamZ = tornadoPos.z + 50;
+                camera.position.lerp(new THREE.Vector3(targetCamX, 25, targetCamZ), 0.05);
+                
+                // Shake intensity based on proximity
+                const camDist = camera.position.distanceTo(tornadoPos);
+                const shake = Math.max(0, (60 - camDist) / 40);
+                camera.position.x += (Math.random() - 0.5) * shake;
+                camera.position.y += (Math.random() - 0.5) * shake;
+                
+                camera.lookAt(tornadoPos.x, 10, tornadoPos.z);
+            } else {
+                controls.update();
+            }
+
+            // HUD Metrics
+            document.getElementById('pos-lat').textContent = tornadoPos.z.toFixed(1);
+            document.getElementById('sys-time').textContent = new Date().toLocaleTimeString();
+
+            renderer.render(scene, camera);
+        }
+
+        function get(id) { return document.getElementById(id); }
+    </script>
+</body>
+</html>
+

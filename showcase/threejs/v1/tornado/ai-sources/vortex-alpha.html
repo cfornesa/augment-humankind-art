@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Tornado City Destruction | 3D Simulation</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --accent: #ff3e3e;
+            --glass: rgba(10, 10, 10, 0.75);
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            margin: 0;
+            overflow: hidden;
+            background: #050505;
+            color: #eee;
+            font-family: 'Outfit', sans-serif;
+        }
+
+        #canvas-container {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+
+        .ui-overlay {
+            position: relative;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        .pointer-events-auto {
+            pointer-events: auto;
+        }
+
+        .glass {
+            background: var(--glass);
+            backdrop-filter: blur(12px);
+            border: 1px solid var(--border);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.8);
+        }
+
+        .custom-slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 4px;
+            background: #333;
+            border-radius: 2px;
+            outline: none;
+        }
+
+        .custom-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            background: var(--accent);
+            border-radius: 50%;
+            cursor: pointer;
+            transition: transform 0.2s ease;
+        }
+
+        .custom-slider::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+
+        .panel-hidden {
+            transform: translateY(120%) scale(0.9);
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .panel-visible {
+            transform: translateY(0) scale(1);
+            opacity: 1;
+        }
+
+        .status-dot {
+            width: 8px;
+            height: 8px;
+            background: #ff3e3e;
+            border-radius: 50%;
+            display: inline-block;
+            margin-right: 8px;
+            box-shadow: 0 0 10px #ff3e3e;
+            animation: pulse 1.5s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.3; }
+            100% { opacity: 1; }
+        }
+
+        ::-webkit-scrollbar {
+            width: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #444;
+            border-radius: 10px;
+        }
+    </style>
+</head>
+<body class="bg-black select-none">
+
+    <div id="canvas-container"></div>
+
+    <div class="ui-overlay fixed inset-0 flex flex-col justify-between p-6 md:p-10">
+        <!-- Header -->
+        <header class="flex justify-between items-start">
+            <div class="glass p-5 rounded-2xl max-w-sm">
+                <h1 class="text-3xl font-black tracking-tighter uppercase mb-1 flex items-center">
+                    <span class="status-dot"></span> Vortex Alpha
+                </h1>
+                <p class="text-xs text-gray-400 font-mono tracking-widest uppercase opacity-70">
+                    City-Scale Atmospheric Simulation v2.4
+                </p>
+                <div class="mt-4 grid grid-cols-2 gap-4 border-t border-white/5 pt-4">
+                    <div>
+                        <p class="text-[10px] text-gray-500 uppercase font-bold">Structural Integr.</p>
+                        <p id="integrity-stat" class="text-lg font-mono text-red-500">100%</p>
+                    </div>
+                    <div>
+                        <p class="text-[10px] text-gray-500 uppercase font-bold">Wind Velocity</p>
+                        <p id="wind-stat" class="text-lg font-mono">240<span class="text-xs ml-1">km/h</span></p>
+                    </div>
+                </div>
+            </div>
+
+            <button id="controls-toggle" class="pointer-events-auto glass w-14 h-14 rounded-full flex items-center justify-center hover:bg-white/10 transition-all duration-300 active:scale-95 group">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6 group-hover:rotate-90 transition-transform duration-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+            </button>
+        </header>
+
+        <!-- Controls Panel -->
+        <div id="controls-panel" class="pointer-events-auto glass p-6 rounded-3xl w-full max-w-md self-end transition-all duration-500 panel-hidden mb-4">
+            <div class="flex items-center justify-between mb-6">
+                <h2 class="text-xl font-bold tracking-tight">Simulation Controls</h2>
+                <button id="close-panel" class="text-gray-500 hover:text-white">&times;</button>
+            </div>
+
+            <div class="space-y-6 max-h-[60vh] overflow-y-auto pr-2">
+                <!-- Motion -->
+                <div class="space-y-4">
+                    <label class="block">
+                        <div class="flex justify-between text-xs font-bold uppercase text-gray-400 mb-2">
+                            <span>Wander Speed</span>
+                            <span id="val-move-speed">10</span>
+                        </div>
+                        <input type="range" id="ctrl-move-speed" min="0" max="30" value="10" class="custom-slider">
+                    </label>
+
+                    <label class="block">
+                        <div class="flex justify-between text-xs font-bold uppercase text-gray-400 mb-2">
+                            <span>Rotation Intensity</span>
+                            <span id="val-rot-speed">0.2</span>
+                        </div>
+                        <input type="range" id="ctrl-rot-speed" min="0" max="1" step="0.05" value="0.2" class="custom-slider">
+                    </label>
+                </div>
+
+                <hr class="border-white/5">
+
+                <!-- Aesthetics -->
+                <div class="grid grid-cols-2 gap-4">
+                    <div class="space-y-2">
+                        <label class="text-[10px] font-bold uppercase text-gray-400">Vortex Color</label>
+                        <input type="color" id="ctrl-tornado-color" value="#555555" class="w-full h-10 bg-transparent border-0 cursor-pointer rounded-lg">
+                    </div>
+                    <div class="space-y-2">
+                        <label class="text-[10px] font-bold uppercase text-gray-400">Atmosphere</label>
+                        <input type="color" id="ctrl-bg-color" value="#050505" class="w-full h-10 bg-transparent border-0 cursor-pointer rounded-lg">
+                    </div>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-[10px] font-bold uppercase text-gray-400">Lightning Strikes</label>
+                    <select id="ctrl-lightning" class="w-full bg-white/5 border border-white/10 rounded-xl p-3 text-sm focus:outline-none focus:ring-2 focus:ring-red-500/50">
+                        <option value="enabled" class="bg-zinc-900">Enabled</option>
+                        <option value="disabled" class="bg-zinc-900">Disabled</option>
+                    </select>
+                </div>
+
+                <div class="space-y-2">
+                    <label class="text-[10px] font-bold uppercase text-gray-400">Custom Facade Texture</label>
+                    <input type="file" id="ctrl-texture" accept="image/*" class="w-full text-xs text-gray-500 file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-bold file:bg-red-500/10 file:text-red-500 hover:file:bg-red-500/20 cursor-pointer">
+                </div>
+            </div>
+            
+            <button id="reset-sim" class="w-full mt-6 py-3 bg-white/5 hover:bg-white/10 text-white rounded-xl text-xs font-bold uppercase tracking-widest transition-all">Reconstruct City</button>
+        </div>
+    </div>
+
+    <script>
+        // --- CONFIGURATION ---
+        const CONFIG = {
+            moveSpeed: 10,
+            rotSpeed: 0.2,
+            tornadoColor: new THREE.Color(0x555555),
+            buildingColor: new THREE.Color(0x111111),
+            bgColor: new THREE.Color(0x050505),
+            lightningEnabled: true,
+            buildingCount: 900,
+            citySize: 500,
+            tornadoRadius: 15,
+            shakeRadius: 40
+        };
+
+        // --- CORE THREE.JS SETUP ---
+        const scene = new THREE.Scene();
+        scene.background = CONFIG.bgColor;
+        scene.fog = new THREE.FogExp2(CONFIG.bgColor, 0.004);
+
+        const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+        // --- LIGHTING ---
+        const ambientLight = new THREE.AmbientLight(0x404040, 0.5);
+        scene.add(ambientLight);
+
+        const sunLight = new THREE.DirectionalLight(0xffffff, 0.8);
+        sunLight.position.set(50, 100, 50);
+        sunLight.castShadow = true;
+        sunLight.shadow.mapSize.width = 1024;
+        sunLight.shadow.mapSize.height = 1024;
+        sunLight.shadow.camera.near = 0.5;
+        sunLight.shadow.camera.far = 500;
+        scene.add(sunLight);
+
+        const lightningLight = new THREE.PointLight(0x88ccff, 0, 800);
+        lightningLight.position.set(0, 200, 0);
+        scene.add(lightningLight);
+
+        // --- CITY ASSETS ---
+        const buildings = [];
+        const buildingMaterialBase = new THREE.MeshStandardMaterial({ 
+            color: CONFIG.buildingColor,
+            roughness: 0.7,
+            metalness: 0.2
+        });
+
+        const groundGeo = new THREE.PlaneGeometry(CONFIG.citySize + 200, CONFIG.citySize + 200);
+        const groundMat = new THREE.MeshStandardMaterial({ color: 0x080808, roughness: 1 });
+        const ground = new THREE.Mesh(groundGeo, groundMat);
+        ground.rotation.x = -Math.PI / 2;
+        ground.receiveShadow = true;
+        scene.add(ground);
+
+        function createCity() {
+            // Clear existing buildings
+            buildings.forEach(b => scene.remove(b));
+            buildings.length = 0;
+
+            for(let i = 0; i < CONFIG.buildingCount; i++) {
+                const w = 2 + Math.random() * 4;
+                const h = 5 + Math.random() * 20;
+                const d = 2 + Math.random() * 4;
+                
+                const geo = new THREE.BoxGeometry(w, h, d);
+                const mat = buildingMaterialBase.clone();
+                
+                // Emissive windows
+                if (Math.random() > 0.6) {
+                    mat.emissive = new THREE.Color(0xf1c40f);
+                    mat.emissiveIntensity = 0.2 + Math.random() * 0.3;
+                }
+
+                const b = new THREE.Mesh(geo, mat);
+                const rx = (Math.random() - 0.5) * CONFIG.citySize;
+                const rz = (Math.random() - 0.5) * CONFIG.citySize;
+                
+                b.position.set(rx, h/2, rz);
+                b.castShadow = true;
+                b.receiveShadow = true;
+                
+                b.userData = {
+                    originalHeight: h,
+                    originalPos: b.position.clone(),
+                    originalScale: 1,
+                    destroyed: false,
+                    destroyDelay: 0,
+                    rotV: new THREE.Vector3(Math.random()-0.5, Math.random()-0.5, Math.random()-0.5).multiplyScalar(0.05)
+                };
+
+                buildings.push(b);
+                scene.add(b);
+            }
+        }
+        createCity();
+
+        // --- TORNADO SYSTEM ---
+        const tornadoGroup = new THREE.Group();
+        scene.add(tornadoGroup);
+
+        const TORNADO_PARTICLE_COUNT = 3500;
+        const tornadoGeo = new THREE.BufferGeometry();
+        const positions = new Float32Array(TORNADO_PARTICLE_COUNT * 3);
+        const originalPositions = new Float32Array(TORNADO_PARTICLE_COUNT * 3);
+
+        for (let i = 0; i < TORNADO_PARTICLE_COUNT; i++) {
+            const h = Math.random() * 80;
+            const radius = 2 + (h * 0.25);
+            const angle = Math.random() * Math.PI * 2;
+            
+            const px = Math.cos(angle) * radius;
+            const py = h;
+            const pz = Math.sin(angle) * radius;
+
+            positions[i * 3] = px;
+            positions[i * 3 + 1] = py;
+            positions[i * 3 + 2] = pz;
+
+            originalPositions[i * 3] = px;
+            originalPositions[i * 3 + 1] = py;
+            originalPositions[i * 3 + 2] = pz;
+        }
+
+        tornadoGeo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+        const tornadoMat = new THREE.PointsMaterial({
+            color: CONFIG.tornadoColor,
+            size: 1.2,
+            transparent: true,
+            opacity: 0.5,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+        });
+
+        const tornadoParticles = new THREE.Points(tornadoGeo, tornadoMat);
+        tornadoGroup.add(tornadoParticles);
+
+        // --- DEBRIS SYSTEM ---
+        const DEBRIS_MAX = 200;
+        const debrisPool = [];
+        const debrisGeo = new THREE.DodecahedronGeometry(0.5, 0);
+        const debrisMat = new THREE.MeshLambertMaterial({ color: 0x444444 });
+
+        for(let i=0; i<DEBRIS_MAX; i++) {
+            const d = new THREE.Mesh(debrisGeo, debrisMat);
+            d.visible = false;
+            d.userData = { active: false, velocity: new THREE.Vector3(), life: 0 };
+            scene.add(d);
+            debrisPool.push(d);
+        }
+
+        function spawnDebris(pos) {
+            const d = debrisPool.find(item => !item.userData.active);
+            if (!d) return;
+
+            d.visible = true;
+            d.userData.active = true;
+            d.position.copy(pos);
+            d.userData.life = 1.0;
+            d.userData.velocity.set(
+                (Math.random() - 0.5) * 20,
+                10 + Math.random() * 15,
+                (Math.random() - 0.5) * 20
+            );
+        }
+
+        // --- ANIMATION & PHYSICS ---
+        const clock = new THREE.Clock();
+        let camOffset = new THREE.Vector3(0, 40, 90);
+        let destroyedCount = 0;
+
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = clock.getDelta();
+            const time = clock.getElapsedTime();
+
+            // Lightning
+            if (CONFIG.lightningEnabled && Math.random() > 0.985) {
+                const intensity = 2 + Math.random() * 5;
+                lightningLight.intensity = intensity;
+                lightningLight.position.x = tornadoGroup.position.x + (Math.random() - 0.5) * 200;
+                lightningLight.position.z = tornadoGroup.position.z + (Math.random() - 0.5) * 200;
+                scene.background = new THREE.Color(0x1a1a2e);
+                scene.fog.color = new THREE.Color(0x1a1a2e);
+            } else {
+                lightningLight.intensity *= 0.8;
+                scene.background.lerp(CONFIG.bgColor, 0.1);
+                scene.fog.color.lerp(CONFIG.bgColor, 0.1);
+            }
+
+            // Tornado Movement (Parametric Path)
+            const moveX = Math.sin(time * 0.2) * 80 + Math.cos(time * 0.5) * 20;
+            const moveZ = Math.cos(time * 0.3) * 80 + Math.sin(time * 0.4) * 20;
+            tornadoGroup.position.x = moveX * (CONFIG.moveSpeed / 10);
+            tornadoGroup.position.z = moveZ * (CONFIG.moveSpeed / 10);
+            tornadoGroup.rotation.y += CONFIG.rotSpeed;
+
+            // Particle Jitter
+            const posAttr = tornadoGeo.attributes.position;
+            for (let i = 0; i < TORNADO_PARTICLE_COUNT; i++) {
+                const py = originalPositions[i * 3 + 1];
+                const jitter = (Math.sin(time * 5 + py) * 0.5);
+                posAttr.array[i * 3] = originalPositions[i * 3] + jitter;
+                posAttr.array[i * 3 + 2] = originalPositions[i * 3 + 2] + jitter;
+            }
+            posAttr.needsUpdate = true;
+
+            // Destruction Logic
+            buildings.forEach(b => {
+                if (b.userData.destroyed) {
+                    // Sinking / Destruction Animation
+                    b.position.y -= dt * 2;
+                    b.rotation.x += b.userData.rotV.x;
+                    b.rotation.z += b.userData.rotV.z;
+                    b.scale.multiplyScalar(0.98);
+                    if (b.scale.x < 0.1) b.visible = false;
+                    return;
+                }
+
+                const dist = new THREE.Vector2(b.position.x, b.position.z).distanceTo(new THREE.Vector2(tornadoGroup.position.x, tornadoGroup.position.z));
+                
+                if (dist < CONFIG.tornadoRadius) {
+                    b.userData.destroyed = true;
+                    b.material.emissiveIntensity = 0;
+                    b.material.color.lerp(new THREE.Color(0x111111), 0.5);
+                    destroyedCount++;
+                    // UI Update
+                    const integrity = Math.max(0, Math.floor(100 - (destroyedCount / CONFIG.buildingCount * 100)));
+                    document.getElementById('integrity-stat').innerText = `${integrity}%`;
+                    
+                    // Debris
+                    for(let j=0; j<5; j++) {
+                        spawnDebris(new THREE.Vector3(b.position.x, 2, b.position.z));
+                    }
+                } else if (dist < CONFIG.shakeRadius) {
+                    // Shaking
+                    const intensity = (1 - (dist / CONFIG.shakeRadius)) * 0.5;
+                    b.position.x = b.userData.originalPos.x + (Math.random() - 0.5) * intensity;
+                    b.position.z = b.userData.originalPos.z + (Math.random() - 0.5) * intensity;
+                }
+            });
+
+            // Debris Physics
+            debrisPool.forEach(d => {
+                if(!d.userData.active) return;
+                d.position.addScaledVector(d.userData.velocity, dt);
+                d.userData.velocity.y -= 9.8 * dt; // Gravity
+                d.rotation.x += 0.1;
+                d.userData.life -= dt * 0.5;
+                if(d.position.y < 0 || d.userData.life <= 0) {
+                    d.userData.active = false;
+                    d.visible = false;
+                }
+            });
+
+            // Camera Follow
+            const targetCamPos = tornadoGroup.position.clone().add(camOffset);
+            camera.position.lerp(targetCamPos, 0.05);
+            
+            // Screen Shake near tornado
+            const camDist = camera.position.distanceTo(tornadoGroup.position);
+            if (camDist < 120) {
+                const shake = (1 - camDist/120) * 0.4;
+                camera.position.x += (Math.random()-0.5) * shake;
+                camera.position.y += (Math.random()-0.5) * shake;
+            }
+
+            camera.lookAt(tornadoGroup.position.x, 10, tornadoGroup.position.z);
+            renderer.render(scene, camera);
+        }
+
+        animate();
+
+        // --- UI & EVENTS ---
+        const panel = document.getElementById('controls-panel');
+        const toggleBtn = document.getElementById('controls-toggle');
+        const closeBtn = document.getElementById('close-panel');
+
+        toggleBtn.addEventListener('click', () => panel.classList.toggle('panel-visible'));
+        closeBtn.addEventListener('click', () => panel.classList.remove('panel-visible'));
+
+        document.getElementById('ctrl-move-speed').addEventListener('input', (e) => {
+            CONFIG.moveSpeed = parseFloat(e.target.value);
+            document.getElementById('val-move-speed').innerText = e.target.value;
+            document.getElementById('wind-stat').innerText = Math.floor(200 + CONFIG.moveSpeed * 4);
+        });
+
+        document.getElementById('ctrl-rot-speed').addEventListener('input', (e) => {
+            CONFIG.rotSpeed = parseFloat(e.target.value);
+            document.getElementById('val-rot-speed').innerText = e.target.value;
+        });
+
+        document.getElementById('ctrl-tornado-color').addEventListener('input', (e) => {
+            tornadoMat.color.set(e.target.value);
+        });
+
+        document.getElementById('ctrl-bg-color').addEventListener('input', (e) => {
+            CONFIG.bgColor.set(e.target.value);
+            scene.fog.color.set(e.target.value);
+        });
+
+        document.getElementById('ctrl-lightning').addEventListener('change', (e) => {
+            CONFIG.lightningEnabled = e.target.value === 'enabled';
+        });
+
+        document.getElementById('ctrl-texture').addEventListener('change', (e) => {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = (event) => {
+                    const loader = new THREE.TextureLoader();
+                    loader.load(event.target.result, (texture) => {
+                        texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+                        texture.repeat.set(1, 4);
+                        buildings.forEach(b => {
+                            if (!b.userData.destroyed) {
+                                b.material.map = texture;
+                                b.material.needsUpdate = true;
+                            }
+                        });
+                    });
+                };
+                reader.readAsDataURL(file);
+            }
+        });
+
+        document.getElementById('reset-sim').addEventListener('click', () => {
+            destroyedCount = 0;
+            document.getElementById('integrity-stat').innerText = '100%';
+            createCity();
+        });
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+    </script>
+</body>
+</html>

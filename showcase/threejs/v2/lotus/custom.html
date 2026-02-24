@@ -1,0 +1,185 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sunset Lotus Bloom</title>
+<script type="importmap">
+{"imports":{"three":"https://unpkg.com/three@0.160.0/build/three.module.js","three/addons/":"https://unpkg.com/three@0.160.0/examples/jsm/"}}
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--a:#ff7700;--gb:rgba(10,5,15,.78);--gbr:rgba(255,255,255,.1)}
+*{box-sizing:border-box}
+body{margin:0;background:#000;color:#fff;font-family:"Outfit",sans-serif;overflow:hidden;-webkit-font-smoothing:antialiased}
+canvas{display:block}
+.glass{background:var(--gb);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid var(--gbr);box-shadow:0 8px 32px rgba(0,0,0,.8)}
+#st{position:fixed;right:2rem;top:2rem;width:3rem;height:3rem;border-radius:50%;cursor:pointer;border:1px solid rgba(255,119,0,.3);background:rgba(255,119,0,.15);color:#fff;display:flex;align-items:center;justify-content:center;transition:background .3s,transform .3s;z-index:50}
+#st:hover{background:rgba(255,119,0,.3);transform:scale(1.07)}
+#st.active{background:var(--a);color:#000;border-color:var(--a)}
+#sp{position:fixed;top:2rem;right:5.5rem;border-radius:1.5rem;padding:1.5rem;z-index:40;width:min(310px,calc(100vw - 7.5rem));max-height:calc(100vh - 4rem);overflow-y:auto;transform:translateX(calc(100% + 6rem));opacity:0;pointer-events:none;transition:transform .4s cubic-bezier(.175,.885,.32,1.275),opacity .3s ease}
+#sp.open{transform:translateX(0);opacity:1;pointer-events:auto}
+.pt{font-size:1.05rem;font-weight:600;margin:0 0 1.2rem;display:flex;align-items:center;gap:.5rem}
+.dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.cg{margin-bottom:1.2rem}
+.cr{display:flex;justify-content:space-between;font-size:.68rem;opacity:.6;text-transform:uppercase;letter-spacing:.09em;margin-bottom:.35rem}
+.cd{font-size:.65rem;opacity:.4;margin-top:.2rem;font-style:italic}
+input[type=range]{width:100%;accent-color:var(--a);cursor:pointer;height:4px;border-radius:2px}
+input[type=color]{width:100%;height:2.4rem;border:1px solid var(--gbr);border-radius:.5rem;background:transparent;cursor:pointer}
+input[type=file]{font-size:.72rem;color:rgba(255,255,255,.45);width:100%}
+input[type=file]::file-selector-button{padding:.3rem .8rem;border-radius:2rem;border:none;background:rgba(255,119,0,.2);color:#ff9940;font-size:.7rem;cursor:pointer;margin-right:.6rem}
+.tc{display:grid;grid-template-columns:1fr 1fr;gap:.8rem}
+.rr{display:flex;gap:.5rem}
+.rb{flex:1;padding:.4rem .8rem;border-radius:2rem;border:1px solid rgba(255,119,0,.3);background:rgba(255,119,0,.1);color:#fff;cursor:pointer;font-size:.78rem;font-family:"Outfit",sans-serif}
+.rb.active{background:var(--a);color:#000;border-color:var(--a)}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-thumb{background:rgba(255,119,0,.3);border-radius:5px}
+@media(max-width:600px){#sp{right:.5rem;top:5.5rem;width:calc(100vw - 1rem)}#st{top:.8rem;right:.8rem}}
+</style>
+</head>
+<body>
+<button id="st" class="glass" title="Atmosphere Controls"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg></button>
+<div id="sp" class="glass">
+<h2 class="pt"><span class="dot" style="background:#ff7700"></span>Atmosphere Controls</h2>
+<div class="cg"><div class="cr"><label>Bloom Stage</label><span id="bv">1.00</span></div><input type="range" id="bs" min="0" max="1" step="0.01" value="1"><div class="cd">How open the petals are — 0 = bud, 1 = fully bloomed</div></div>
+<div class="cg"><div class="cr"><label>Drift Speed</label><span id="sv">0.0004</span></div><input type="range" id="ss" min="0" max="0.01" step="0.0001" value="0.0004"><div class="cd">How slowly the lotus rotates</div></div>
+<div class="cg"><div class="cr"><label>Rotation Direction</label></div><div class="rr"><button class="rb" id="rcw">Clockwise</button><button class="rb active" id="rcc">Counter</button></div></div>
+<div class="cg tc"><div><div class="cr"><label>Sky Tone</label></div><input type="color" id="sc" value="#c29794"></div><div><div class="cr"><label>Petal Tint</label></div><input type="color" id="pc" value="#f0a0c0"></div></div>
+<div class="cg"><div class="cr"><label>Water Color</label></div><input type="color" id="wc" value="#1500ff"></div>
+<div class="cg"><div class="cr"><label>Fog Density</label><span id="fv">0.038</span></div><input type="range" id="fs" min="0" max="0.1" step="0.001" value="0.038"><div class="cd">Atmospheric haze intensity</div></div>
+<div class="cg"><div class="cr"><label>Custom Petal Texture</label></div><input type="file" id="ti" accept="image/*"><div class="cd">Upload a photo to use as the petal surface</div></div>
+</div>
+<script type="module">
+import * as THREE from "three";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+var state = {bloom:1,driftSpeed:0.0004,rotDir:-1,"skyColor":"#c29794","waterColor":"#1500ff","petalColor":"#f0a0c0",fogDensity:0.038};
+var renderer = new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true; renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping; renderer.toneMappingExposure=0.85;
+document.body.appendChild(renderer.domElement);
+var scene=new THREE.Scene();
+scene.fog=new THREE.FogExp2(new THREE.Color(state.skyColor),state.fogDensity);
+var camera=new THREE.PerspectiveCamera(55,innerWidth/innerHeight,0.1,400);
+camera.position.set(0,4,10);
+var controls=new OrbitControls(camera,renderer.domElement);
+controls.enableDamping=true; controls.dampingFactor=0.05;
+controls.maxPolarAngle=Math.PI/2-0.05;
+controls.minDistance=2; controls.maxDistance=30;
+controls.target.set(0,1,0); controls.update();
+var skyCanvas=document.createElement("canvas");
+skyCanvas.width=1; skyCanvas.height=256;
+var skyCtx=skyCanvas.getContext("2d");
+var skyTex=new THREE.CanvasTexture(skyCanvas);
+function updateSky(h) {
+    var col = new THREE.Color(h), hsl = {};
+    col.getHSL(hsl);
+    skyCtx.clearRect(0, 0, 1, 256);
+    var g = skyCtx.createLinearGradient(0, 0, 0, 256);
+    var hd = Math.round((hsl.h * 360 + 270) % 360);
+    var ss = Math.round(hsl.s * 55);
+    var lt = Math.round(hsl.l * 10 + 4);
+    var lh = Math.round(hsl.l * 100 + 18);
+    g.addColorStop(0,    'hsl(' + hd + ',' + ss + '%,' + lt + '%)');
+    g.addColorStop(0.65, h);
+    g.addColorStop(0.90, 'hsl(20,88%,' + lh + '%)');
+    g.addColorStop(1,    '#ff5500');
+    skyCtx.fillStyle = g; skyCtx.fillRect(0, 0, 1, 256);
+    skyTex.needsUpdate = true; scene.fog.color.set(h);
+}
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(200,32,16),new THREE.MeshBasicMaterial({map:skyTex,side:THREE.BackSide})));
+updateSky(state.skyColor);
+scene.add(new THREE.AmbientLight(0xffc080,0.25));
+var sunLight=new THREE.PointLight(0xff6600,80,80);
+sunLight.position.set(-15,2,-35); sunLight.castShadow=true; scene.add(sunLight);
+var rimLight=new THREE.DirectionalLight(0x8040c0,0.3);
+rimLight.position.set(15,5,20); scene.add(rimLight);
+var lotusGlow=new THREE.PointLight(0xff80a0,3,4);
+lotusGlow.position.set(0,0.5,0); scene.add(lotusGlow);
+var sunDisc=new THREE.Mesh(new THREE.SphereGeometry(1.2,16,16),new THREE.MeshBasicMaterial({color:0xff5500}));
+sunDisc.position.set(-14,1.8,-34); scene.add(sunDisc);
+var gc=document.createElement("canvas"); gc.width=gc.height=128;
+var gCtx=gc.getContext("2d");
+var grd=gCtx.createRadialGradient(64,64,0,64,64,64);
+grd.addColorStop(0,"rgba(255,160,40,0.95)"); grd.addColorStop(0.3,"rgba(255,80,0,0.45)"); grd.addColorStop(1,"rgba(255,40,0,0)");
+gCtx.fillStyle=grd; gCtx.fillRect(0,0,128,128);
+var gs=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(gc),blending:THREE.AdditiveBlending,transparent:true,depthWrite:false}));
+gs.scale.set(14,14,1); gs.position.copy(sunDisc.position); scene.add(gs);
+var waterMat=new THREE.MeshStandardMaterial({color:new THREE.Color(state.waterColor),roughness:0.04,metalness:0.88});
+var water=new THREE.Mesh(new THREE.PlaneGeometry(120,120,32,32),waterMat);
+water.rotation.x=-Math.PI/2; water.receiveShadow=true; scene.add(water);
+function mkTex(hex) {
+    var c = document.createElement("canvas"); c.width = c.height = 256;
+    var ctx = c.getContext("2d");
+    ctx.clearRect(0, 0, 256, 256);
+    ctx.beginPath(); ctx.ellipse(128, 140, 85, 115, 0, 0, Math.PI * 2); ctx.closePath();
+    var col = new THREE.Color(hex), dk = col.clone();
+    dk.r = Math.max(0, dk.r - 30/255);
+    dk.g = Math.max(0, dk.g - 30/255);
+    dk.b = Math.max(0, dk.b - 30/255);
+    var gr = ctx.createRadialGradient(128, 220, 8, 128, 110, 120);
+    gr.addColorStop(0, "#fff8fb"); gr.addColorStop(0.35, hex);
+    gr.addColorStop(0.85, "#" + dk.getHexString()); gr.addColorStop(1, "rgba(140,50,80,0.2)");
+    ctx.fillStyle = gr; ctx.fill();
+    ctx.strokeStyle = "rgba(255,255,255,0.12)"; ctx.lineWidth = 1;
+    for (var i = -3; i <= 3; i++) {
+        ctx.beginPath();
+        ctx.moveTo(128 + i * 10, 230);
+        ctx.quadraticCurveTo(128 + i * 18, 140, 128 + i * 22, 30);
+        ctx.stroke();
+    }
+    return new THREE.CanvasTexture(c);
+}
+var lotus=new THREE.Group(); scene.add(lotus);
+var psh=new THREE.Shape();
+psh.absarc(0,0,2.8,0.09,Math.PI*2-0.09,false); psh.lineTo(0,0);
+var pad=new THREE.Mesh(new THREE.ShapeGeometry(psh,48),new THREE.MeshStandardMaterial({color:0x0a2a0a,roughness:0.88,side:THREE.DoubleSide}));
+pad.rotation.x=-Math.PI/2; pad.position.y=0.01; pad.receiveShadow=true; lotus.add(pad);
+var rec=new THREE.Mesh(new THREE.SphereGeometry(0.32,16,12),new THREE.MeshStandardMaterial({color:0x8fa830,roughness:0.65,emissive:0x3a4808,emissiveIntensity:0.35}));
+rec.position.y=0.22; lotus.add(rec);
+var stM=new THREE.MeshStandardMaterial({color:0xffcc00,emissive:0xffaa00,emissiveIntensity:0.55});
+for(var i=0;i<16;i++){var a=(i/16)*Math.PI*2;var sm=new THREE.Mesh(new THREE.SphereGeometry(0.055,8,8),stM);sm.position.set(Math.cos(a)*0.48,0.14,Math.sin(a)*0.48);lotus.add(sm);}
+var petSh=new THREE.Shape();
+petSh.moveTo(0,0);petSh.quadraticCurveTo(0.55,0.35,0.48,1.0);petSh.quadraticCurveTo(0.28,1.65,0,2.0);petSh.quadraticCurveTo(-0.28,1.65,-0.48,1.0);petSh.quadraticCurveTo(-0.55,0.35,0,0);
+var petGeom=new THREE.ShapeGeometry(petSh,14);
+var petalMat=new THREE.MeshStandardMaterial({map:mkTex(state.petalColor),side:THREE.DoubleSide,transparent:true,alphaTest:0.04,roughness:0.32,emissive:new THREE.Color(state.petalColor).multiplyScalar(0.04)});
+var LAYERS=[{count:12,sx:1.00,sy:1.95,closed:0.15,open:1.25},{count:9,sx:0.82,sy:1.60,closed:0.22,open:1.08},{count:6,sx:0.60,sy:1.25,closed:0.30,open:0.82}];
+var petals=[];
+LAYERS.forEach(function(L,li){for(var i=0;i<L.count;i++){var piv=new THREE.Group();piv.rotation.y=(i/L.count)*Math.PI*2+li*0.28;var m=new THREE.Mesh(petGeom,petalMat);m.scale.set(L.sx,L.sy,1);m.castShadow=true;m.userData={closed:L.closed,open:L.open};piv.add(m);lotus.add(piv);petals.push(m);}});
+function applyBloom(t){petals.forEach(function(p){p.rotation.x=p.userData.closed+(p.userData.open-p.userData.closed)*t;});}
+applyBloom(state.bloom);
+var MN=260,mp=new Float32Array(MN*3);
+for(var i=0;i<MN;i++){mp[i*3]=(Math.random()-.5)*22;mp[i*3+1]=Math.random()*4-.2;mp[i*3+2]=(Math.random()-.5)*22;}
+var mg=new THREE.BufferGeometry();
+mg.setAttribute("position",new THREE.BufferAttribute(mp,3));
+scene.add(new THREE.Points(mg,new THREE.PointsMaterial({size:0.09,color:0xffd8c0,transparent:true,opacity:0.22,blending:THREE.AdditiveBlending,depthWrite:false})));
+var fps=[];
+for(var i=0;i<7;i++){var fp=new THREE.Mesh(petGeom,petalMat);fp.scale.set(0.28,0.45,1);fp.rotation.x=-Math.PI/2;fp.position.set((Math.random()-.5)*12,0.04,(Math.random()-.5)*12);fp.userData.angle=Math.random()*Math.PI*2;fp.userData.radius=3+Math.random()*5;fp.userData.speed=(0.00008+Math.random()*0.00015)*(Math.random()<.5?1:-1);scene.add(fp);fps.push(fp);}
+var time=0;
+function animate(){requestAnimationFrame(animate);time+=0.01;controls.update();
+lotus.rotation.y+=state.driftSpeed*state.rotDir;
+lotus.position.y=Math.sin(time*0.53)*0.055;
+var bt=Math.max(0,Math.min(1,state.bloom+Math.sin(time*0.53)*0.014));
+applyBloom(bt);
+waterMat.roughness=0.04+Math.sin(time*1.7)*0.015;
+sunLight.intensity=80+Math.sin(time*0.31)*6;
+lotusGlow.intensity=3+Math.sin(time*1.1)*0.55;
+for(var i=0;i<MN;i++){mp[i*3+1]+=0.0018;if(mp[i*3+1]>5)mp[i*3+1]=-0.3;}
+mg.attributes.position.needsUpdate=true;
+fps.forEach(function(f){f.userData.angle+=f.userData.speed;f.position.x=Math.cos(f.userData.angle)*f.userData.radius;f.position.z=Math.sin(f.userData.angle)*f.userData.radius;f.rotation.z+=0.0008;});
+renderer.render(scene,camera);}
+animate();
+window.addEventListener("resize",function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+var stBtn=document.getElementById("st"),spEl=document.getElementById("sp");
+stBtn.addEventListener("click",function(){var o=spEl.classList.toggle("open");stBtn.classList.toggle("active",o);});
+document.getElementById("bs").addEventListener("input",function(e){state.bloom=parseFloat(e.target.value);document.getElementById("bv").textContent=state.bloom.toFixed(2);applyBloom(state.bloom);});
+document.getElementById("ss").addEventListener("input",function(e){state.driftSpeed=parseFloat(e.target.value);document.getElementById("sv").textContent=state.driftSpeed.toFixed(4);});
+document.getElementById("rcw").addEventListener("click",function(){state.rotDir=1;document.getElementById("rcw").classList.add("active");document.getElementById("rcc").classList.remove("active");});
+document.getElementById("rcc").addEventListener("click",function(){state.rotDir=-1;document.getElementById("rcc").classList.add("active");document.getElementById("rcw").classList.remove("active");});
+document.getElementById("sc").addEventListener("input",function(e){state.skyColor=e.target.value;updateSky(e.target.value);});
+document.getElementById("pc").addEventListener("input",function(e){state.petalColor=e.target.value;petalMat.map=mkTex(e.target.value);petalMat.emissive.set(e.target.value).multiplyScalar(0.04);petalMat.needsUpdate=true;});
+document.getElementById("wc").addEventListener("input",function(e){state.waterColor=e.target.value;waterMat.color.set(e.target.value);});
+document.getElementById("fs").addEventListener("input",function(e){state.fogDensity=parseFloat(e.target.value);document.getElementById("fv").textContent=state.fogDensity.toFixed(3);scene.fog.density=state.fogDensity;});
+document.getElementById("ti").addEventListener("change",function(e){var f=e.target.files[0];if(!f)return;var url=URL.createObjectURL(f);new THREE.TextureLoader().load(url,function(tex){tex.colorSpace=THREE.SRGBColorSpace;petalMat.map=tex;petalMat.needsUpdate=true;});});
+</script>
+</body>
+</html>

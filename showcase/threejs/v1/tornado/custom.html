@@ -1,0 +1,604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Maelstrom — Path of Destruction</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;700;900&family=Space+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script type="importmap">
+    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+    </script>
+    <style>
+        :root { --primary: #0ea5e9; --danger: #ef4444; }
+        body { margin: 0; overflow: hidden; background: #797e8b; font-family: 'Space Grotesk', sans-serif; color: white; user-select: none; }
+        #c { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }
+        #flash { position: fixed; inset: 0; background: white; pointer-events: none; z-index: 100; opacity: 0; }
+        .glass { background: rgba(15,23,42,0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 8px 32px rgba(0,0,0,0.8); }
+        .hud { position: absolute; top: 2rem; left: 2rem; z-index: 10; pointer-events: none; }
+        .title-glitch { font-family: 'Outfit', sans-serif; font-weight: 900; font-size: 3.5rem; text-transform: uppercase; letter-spacing: -2px; line-height: 0.9; background: linear-gradient(to bottom,#fff,#94a3b8); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 20px rgba(14,165,233,0.3)); }
+        #stats-panel { position: absolute; top: 9rem; left: 2rem; z-index: 10; pointer-events: none; padding: 1rem 1.25rem; border-radius: 1rem; transition: opacity 0.3s ease, transform 0.3s ease; }
+        #stats-panel.stats-hidden { opacity: 0; transform: translateX(-1rem); }
+        .status-dot { width: 8px; height: 8px; background: #ef4444; border-radius: 50%; display: inline-block; margin-right: 6px; box-shadow: 0 0 10px #ef4444; animation: pulse 1.5s infinite; }
+        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }
+        .toggle-btn { position: absolute; top: 2rem; right: 2rem; z-index: 30; width: 3.5rem; height: 3.5rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.3s ease; border: none; color: white; }
+        .toggle-btn:hover { background: rgba(14,165,233,0.3); box-shadow: 0 0 20px rgba(14,165,233,0.4); }
+        #toggle-code { top: 6.5rem; }
+        #toggle-stats { top: 11rem; }
+        .controls-panel { position: absolute; top: 2rem; right: 6.5rem; width: min(320px, calc(100vw - 8.5rem)); z-index: 20; border-radius: 1.5rem; padding: 1.5rem; transition: transform 0.4s cubic-bezier(0.175,0.885,0.32,1.275), opacity 0.3s ease; }
+        .controls-panel.collapsed { transform: translateX(calc(100% + 6.5rem)); opacity: 0; pointer-events: none; }
+        #code-panel { position: absolute; top: 2rem; right: 6.5rem; width: min(560px, calc(100vw - 8.5rem)); max-height: calc(100vh - 4rem); z-index: 20; border-radius: 1.5rem; padding: 1.5rem; display: flex; flex-direction: column; transition: transform 0.4s cubic-bezier(0.175,0.885,0.32,1.275), opacity 0.3s ease; }
+        #code-panel.collapsed { transform: translateX(calc(100% + 6.5rem)); opacity: 0; pointer-events: none; }
+        #code-display { flex: 1; overflow: auto; font-size: 0.65rem; line-height: 1.5; color: #94a3b8; font-family: 'Courier New', monospace; white-space: pre; max-height: calc(100vh - 12rem); background: rgba(0,0,0,0.3); padding: 1rem; border-radius: 0.5rem; }
+        .slider-custom { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; outline: none; }
+        .slider-custom::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; background: var(--primary); border-radius: 50%; cursor: pointer; box-shadow: 0 0 10px var(--primary); }
+        .color-input-wrapper { position: relative; width: 100%; height: 32px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2); }
+        .color-input-wrapper input { position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; cursor: pointer; border: none; }
+        .title-input { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.2); border-radius: 0.5rem; padding: 0.5rem 0.75rem; color: white; font-family: 'Outfit', sans-serif; font-weight: 700; font-size: 1rem; text-transform: uppercase; letter-spacing: -0.5px; width: 100%; box-sizing: border-box; outline: none; }
+        .btn-action { width: 100%; padding: 0.75rem; border-radius: 0.75rem; font-weight: 600; transition: all 0.2s ease; text-transform: uppercase; letter-spacing: 1px; font-size: 0.8rem; cursor: pointer; border: none; }
+        .btn-rebuild { background: rgba(239,68,68,0.2); border: 1px solid rgba(239,68,68,0.5) !important; color: #fca5a5; }
+        .btn-rebuild:hover { background: rgba(239,68,68,0.4); transform: translateY(-2px); }
+        .btn-copy { background: rgba(14,165,233,0.15); border: 1px solid rgba(14,165,233,0.4) !important; color: #7dd3fc; }
+        .btn-copy:hover { background: rgba(14,165,233,0.3); transform: translateY(-2px); }
+        #instruction-overlay { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%); z-index: 5; background: rgba(0,0,0,0.4); padding: 0.5rem 1.5rem; border-radius: 2rem; font-size: 0.8rem; color: rgba(255,255,255,0.6); letter-spacing: 2px; text-transform: uppercase; pointer-events: none; }
+    </style>
+</head>
+<body>
+    <div id="flash"></div>
+    <div id="c"></div>
+
+    <div class="hud">
+        <h1 class="title-glitch">cfORNADO</h1>
+    </div>
+
+    <div id="stats-panel" class="glass">
+        <div style="display:flex;align-items:center;margin-bottom:0.5rem">
+            <span class="status-dot"></span>
+            <span style="font-size:0.625rem;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#f87171">ACTIVE ALERT</span>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+            <div>
+                <p style="font-size:0.625rem;color:#6b7280;text-transform:uppercase;font-weight:700;letter-spacing:0.1em">Structural Integr.</p>
+                <p id="integrity-stat" style="font-size:1.125rem;font-family:monospace;color:#f87171">100%</p>
+            </div>
+            <div>
+                <p style="font-size:0.625rem;color:#6b7280;text-transform:uppercase;font-weight:700;letter-spacing:0.1em">Wind Velocity</p>
+                <p id="wind-stat" style="font-size:1.125rem;font-family:monospace">240<span style="font-size:0.75rem;margin-left:0.25rem">km/h</span></p>
+            </div>
+        </div>
+    </div>
+
+    <button id="toggle-ui" class="toggle-btn glass">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/>
+            <circle cx="12" cy="12" r="3"/>
+        </svg>
+    </button>
+
+    <button id="toggle-code" class="toggle-btn glass">
+        <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6"/>
+            <polyline points="8 6 2 12 8 18"/>
+        </svg>
+    </button>
+
+    <button id="toggle-stats" class="toggle-btn glass">
+        <svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+            <line x1="12" y1="9" x2="12" y2="13"/>
+            <line x1="12" y1="17" x2="12.01" y2="17"/>
+        </svg>
+    </button>
+
+    <div id="controls" class="controls-panel glass collapsed">
+        <h2 style="font-size:1.25rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:0.5rem">
+            <span style="width:8px;height:24px;background:#0ea5e9;border-radius:4px;display:inline-block"></span>
+            Simulation Control
+        </h2>
+        <div style="margin-bottom:1rem">
+            <label style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;opacity:0.6;display:block;margin-bottom:0.5rem">Storm Name</label>
+            <input type="text" id="title-input" class="title-input" value="cfORNADO">
+        </div>
+        <div style="display:flex;flex-direction:column;gap:1.5rem">
+            <div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem">
+                    <label style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;opacity:0.6">Storm Intensity</label>
+                    <span id="speed-val" style="font-size:0.75rem;color:#38bdf8">0%</span>
+                </div>
+                <input type="range" id="speed-slider" class="slider-custom" min="0" max="100" value="0">
+            </div>
+            <div>
+                <div style="display:flex;justify-content:space-between;margin-bottom:0.5rem">
+                    <label style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;opacity:0.6">Destruction Radius</label>
+                    <span id="radius-val" style="font-size:0.75rem;color:#38bdf8">35m</span>
+                </div>
+                <input type="range" id="radius-slider" class="slider-custom" min="5" max="35" value="35">
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">
+                <div>
+                    <label style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;opacity:0.6;display:block;margin-bottom:0.5rem">Atmosphere</label>
+                    <div class="color-input-wrapper"><input type="color" id="sky-color" value="#797e8b"></div>
+                </div>
+                <div>
+                    <label style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;opacity:0.6;display:block;margin-bottom:0.5rem">Buildings</label>
+                    <div class="color-input-wrapper"><input type="color" id="building-color" value="#334155"></div>
+                </div>
+            </div>
+            <div style="padding-top:1rem;border-top:1px solid rgba(255,255,255,0.1)">
+                <button id="reset-btn" class="btn-action btn-rebuild">&#8635; Rebuild City Structure</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="code-panel" class="glass collapsed">
+        <h2 style="font-size:1.25rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:0.5rem">
+            <span style="width:8px;height:24px;background:#0ea5e9;border-radius:4px;display:inline-block"></span>
+            Scene Code
+        </h2>
+        <pre id="code-display"></pre>
+        <div style="margin-top:1rem">
+            <button id="copy-btn" class="btn-action btn-copy">Copy Code</button>
+        </div>
+    </div>
+
+    <div id="instruction-overlay">
+        Scroll to zoom &nbsp;&middot;&nbsp; Drag to orbit &nbsp;&middot;&nbsp; Double click to rebuild
+    </div>
+
+    <script type="module">
+    import * as THREE from 'three';
+
+    const PARTICLE_COUNT = 2500;
+    const BUILDING_COUNT = 900;
+    const CITY_SIZE      = 500;
+    const DEBRIS_MAX     = 200;
+    const SHAKE_RADIUS   = 40;
+    const BASE_DUST_COUNT = 200;
+    const TOP_DUST_COUNT  = 150;
+
+    const config = {
+        rotSpeed:      0.0100,
+        moveSpeed:     2.0,
+        radius:        35,
+        skyColor:      '#797e8b',
+        buildingColor: '#334155',
+    };
+
+    let scene, camera, renderer, clock;
+    let tornadoGroup, tornadoPoints, debrisRing;
+    let buildings = [], debrisPool = [], flashLight;
+    let destroyedCount = 0;
+    let randomDestructTimer = 0, nextRandomInterval = 3;
+    const state = { tornadoPos: new THREE.Vector3(), targetPos: new THREE.Vector3(), time: 0 };
+    const cam = { distance: 90, azimuth: 0, elevation: 0.45, isDragging: false, lastX: 0, lastY: 0, lastPinchDist: null };
+    const _targetCamPos = new THREE.Vector3();
+    const _dummy = new THREE.Object3D();
+    let baseDustCloud, topDustCloud, baseDustGeo, topDustGeo;
+    const baseDustAngles = new Float32Array(BASE_DUST_COUNT);
+    const baseDustRadii  = new Float32Array(BASE_DUST_COUNT);
+    const topDustAngles  = new Float32Array(TOP_DUST_COUNT);
+    const topDustRadii   = new Float32Array(TOP_DUST_COUNT);
+
+    function updateIntegrityHUD() {
+        const pct = Math.max(0, Math.floor(100 - (destroyedCount / BUILDING_COUNT) * 100));
+        document.getElementById('integrity-stat').innerText = pct + '%';
+    }
+
+    function updateCodePanel() {
+        const el = document.getElementById('code-display');
+        if (el) el.textContent = generateCode();
+    }
+
+    function generateCode() {
+        const sH = '#' + new THREE.Color(config.skyColor).getHexString();
+        const bH = '#' + new THREE.Color(config.buildingColor).getHexString();
+        const sV = Math.round((config.rotSpeed - 0.01) / 0.15 * 100);
+        const tV = (document.querySelector('.title-glitch') || {textContent:'MAELSTROM'}).textContent.trim() || 'MAELSTROM';
+        const selfFn = generateCode.toString();
+        return '<!DOCTYPE html>\n<html lang="en">\n<head>\n' +
+            '    <meta charset="UTF-8">\n' +
+            '    <meta name="viewport" content="width=device-width, initial-scale=1.0">\n' +
+            '    <title>Maelstrom — Path of Destruction</title>\n' +
+            '    <link rel="preconnect" href="https://fonts.googleapis.com">\n' +
+            '    <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;700;900&family=Space+Grotesk:wght@300;500;700&display=swap" rel="stylesheet">\n' +
+            '    <script src="https://cdn.tailwindcss.com"></' + 'script>\n' +
+            '    <script type="importmap">\n    { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }\n    </' + 'script>\n' +
+            '    <style>\n' +
+            '        :root { --primary: #0ea5e9; --danger: #ef4444; }\n' +
+            '        body { margin: 0; overflow: hidden; background: ' + sH + '; font-family: \'Space Grotesk\', sans-serif; color: white; user-select: none; }\n' +
+            '        #c { position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 1; }\n' +
+            '        #flash { position: fixed; inset: 0; background: white; pointer-events: none; z-index: 100; opacity: 0; }\n' +
+            '        .glass { background: rgba(15,23,42,0.7); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.1); box-shadow: 0 8px 32px rgba(0,0,0,0.8); }\n' +
+            '        .hud { position: absolute; top: 2rem; left: 2rem; z-index: 10; pointer-events: none; }\n' +
+            '        .title-glitch { font-family: \'Outfit\', sans-serif; font-weight: 900; font-size: 3.5rem; text-transform: uppercase; letter-spacing: -2px; line-height: 0.9; background: linear-gradient(to bottom,#fff,#94a3b8); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; filter: drop-shadow(0 0 20px rgba(14,165,233,0.3)); }\n' +
+            '        #stats-panel { position: absolute; top: 9rem; left: 2rem; z-index: 10; pointer-events: none; padding: 1rem 1.25rem; border-radius: 1rem; transition: opacity 0.3s ease, transform 0.3s ease; }\n' +
+            '        #stats-panel.stats-hidden { opacity: 0; transform: translateX(-1rem); }\n' +
+            '        .status-dot { width: 8px; height: 8px; background: #ef4444; border-radius: 50%; display: inline-block; margin-right: 6px; box-shadow: 0 0 10px #ef4444; animation: pulse 1.5s infinite; }\n' +
+            '        @keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.3; } }\n' +
+            '        .toggle-btn { position: absolute; top: 2rem; right: 2rem; z-index: 30; width: 3.5rem; height: 3.5rem; border-radius: 50%; display: flex; align-items: center; justify-content: center; cursor: pointer; transition: all 0.3s ease; border: none; color: white; }\n' +
+            '        .toggle-btn:hover { background: rgba(14,165,233,0.3); box-shadow: 0 0 20px rgba(14,165,233,0.4); }\n' +
+            '        #toggle-code { top: 6.5rem; }\n' +
+            '        #toggle-stats { top: 11rem; }\n' +
+            '        .controls-panel { position: absolute; top: 2rem; right: 6.5rem; width: min(320px, calc(100vw - 8.5rem)); z-index: 20; border-radius: 1.5rem; padding: 1.5rem; transition: transform 0.4s cubic-bezier(0.175,0.885,0.32,1.275), opacity 0.3s ease; }\n' +
+            '        .controls-panel.collapsed { transform: translateX(calc(100% + 6.5rem)); opacity: 0; pointer-events: none; }\n' +
+            '        #code-panel { position: absolute; top: 2rem; right: 6.5rem; width: min(560px, calc(100vw - 8.5rem)); max-height: calc(100vh - 4rem); z-index: 20; border-radius: 1.5rem; padding: 1.5rem; display: flex; flex-direction: column; transition: transform 0.4s cubic-bezier(0.175,0.885,0.32,1.275), opacity 0.3s ease; }\n' +
+            '        #code-panel.collapsed { transform: translateX(calc(100% + 6.5rem)); opacity: 0; pointer-events: none; }\n' +
+            '        #code-display { flex: 1; overflow: auto; font-size: 0.65rem; line-height: 1.5; color: #94a3b8; font-family: \'Courier New\', monospace; white-space: pre; max-height: calc(100vh - 12rem); background: rgba(0,0,0,0.3); padding: 1rem; border-radius: 0.5rem; }\n' +
+            '        .slider-custom { -webkit-appearance: none; appearance: none; width: 100%; height: 4px; background: rgba(255,255,255,0.1); border-radius: 2px; outline: none; }\n' +
+            '        .slider-custom::-webkit-slider-thumb { -webkit-appearance: none; width: 18px; height: 18px; background: var(--primary); border-radius: 50%; cursor: pointer; box-shadow: 0 0 10px var(--primary); }\n' +
+            '        .color-input-wrapper { position: relative; width: 100%; height: 32px; border-radius: 8px; overflow: hidden; border: 1px solid rgba(255,255,255,0.2); }\n' +
+            '        .color-input-wrapper input { position: absolute; top: -50%; left: -50%; width: 200%; height: 200%; cursor: pointer; border: none; }\n' +
+            '        .title-input { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.2); border-radius: 0.5rem; padding: 0.5rem 0.75rem; color: white; font-family: \'Outfit\', sans-serif; font-weight: 700; font-size: 1rem; text-transform: uppercase; letter-spacing: -0.5px; width: 100%; box-sizing: border-box; outline: none; }\n' +
+            '        .btn-action { width: 100%; padding: 0.75rem; border-radius: 0.75rem; font-weight: 600; transition: all 0.2s ease; text-transform: uppercase; letter-spacing: 1px; font-size: 0.8rem; cursor: pointer; border: none; }\n' +
+            '        .btn-rebuild { background: rgba(239,68,68,0.2); border: 1px solid rgba(239,68,68,0.5) !important; color: #fca5a5; }\n' +
+            '        .btn-rebuild:hover { background: rgba(239,68,68,0.4); transform: translateY(-2px); }\n' +
+            '        .btn-copy { background: rgba(14,165,233,0.15); border: 1px solid rgba(14,165,233,0.4) !important; color: #7dd3fc; }\n' +
+            '        .btn-copy:hover { background: rgba(14,165,233,0.3); transform: translateY(-2px); }\n' +
+            '        #instruction-overlay { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%); z-index: 5; background: rgba(0,0,0,0.4); padding: 0.5rem 1.5rem; border-radius: 2rem; font-size: 0.8rem; color: rgba(255,255,255,0.6); letter-spacing: 2px; text-transform: uppercase; pointer-events: none; }\n' +
+            '    </' + 'style>\n</head>\n<body>\n' +
+            '    <div id="flash"></div>\n    <div id="c"></div>\n\n' +
+            '    <div class="hud"><h1 class="title-glitch">' + tV + '</h1></div>\n\n' +
+            '    <div id="stats-panel" class="glass">\n' +
+            '        <div style="display:flex;align-items:center;margin-bottom:0.5rem"><span class="status-dot"></span><span style="font-size:0.625rem;font-weight:700;letter-spacing:0.2em;text-transform:uppercase;color:#f87171">ACTIVE ALERT</span></div>\n' +
+            '        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem">\n' +
+            '            <div><p style="font-size:0.625rem;color:#6b7280;text-transform:uppercase;font-weight:700;letter-spacing:0.1em">Structural Integr.</p><p id="integrity-stat" style="font-size:1.125rem;font-family:monospace;color:#f87171">100%</p></div>\n' +
+            '            <div><p style="font-size:0.625rem;color:#6b7280;text-transform:uppercase;font-weight:700;letter-spacing:0.1em">Wind Velocity</p><p id="wind-stat" style="font-size:1.125rem;font-family:monospace">240<span style="font-size:0.75rem;margin-left:0.25rem">km/h</span></p></div>\n' +
+            '        </div>\n    </div>\n\n' +
+            '    <button id="toggle-ui" class="toggle-btn glass"><svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg></button>\n' +
+            '    <button id="toggle-code" class="toggle-btn glass"><svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></button>\n' +
+            '    <button id="toggle-stats" class="toggle-btn glass"><svg xmlns="http://www.w3.org/2000/svg" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg></button>\n\n' +
+            '    <div id="controls" class="controls-panel glass collapsed">\n' +
+            '        <h2 style="font-size:1.25rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:0.5rem"><span style="width:8px;height:24px;background:#0ea5e9;border-radius:4px;display:inline-block"></span>Simulation Control</h2>\n' +
+            '        <div style="margin-bottom:1rem"><label style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;opacity:0.6;display:block;margin-bottom:0.5rem">Storm Name</label>' +
+            '<input type="text" id="title-input" class="title-input" value="' + tV + '"></div>\n' +
+            '        <div style="display:flex;flex-direction:column;gap:1.5rem">\n' +
+            '            <div><div style="display:flex;justify-content:space-between;margin-bottom:0.5rem"><label style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;opacity:0.6">Storm Intensity</label><span id="speed-val" style="font-size:0.75rem;color:#38bdf8">' + sV + '%</span></div><input type="range" id="speed-slider" class="slider-custom" min="0" max="100" value="' + sV + '"></div>\n' +
+            '            <div><div style="display:flex;justify-content:space-between;margin-bottom:0.5rem"><label style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;opacity:0.6">Destruction Radius</label><span id="radius-val" style="font-size:0.75rem;color:#38bdf8">' + config.radius + 'm</span></div><input type="range" id="radius-slider" class="slider-custom" min="5" max="35" value="' + config.radius + '"></div>\n' +
+            '            <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem"><div><label style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;opacity:0.6;display:block;margin-bottom:0.5rem">Atmosphere</label><div class="color-input-wrapper"><input type="color" id="sky-color" value="' + sH + '"></div></div><div><label style="font-size:0.75rem;text-transform:uppercase;letter-spacing:0.05em;opacity:0.6;display:block;margin-bottom:0.5rem">Buildings</label><div class="color-input-wrapper"><input type="color" id="building-color" value="' + bH + '"></div></div></div>\n' +
+            '            <div style="padding-top:1rem;border-top:1px solid rgba(255,255,255,0.1)"><button id="reset-btn" class="btn-action btn-rebuild">&#8635; Rebuild City Structure</button></div>\n' +
+            '        </div>\n    </div>\n\n' +
+            '    <div id="code-panel" class="glass collapsed">\n' +
+            '        <h2 style="font-size:1.25rem;font-weight:700;margin-bottom:1rem;display:flex;align-items:center;gap:0.5rem"><span style="width:8px;height:24px;background:#0ea5e9;border-radius:4px;display:inline-block"></span>Scene Code</h2>\n' +
+            '        <pre id="code-display" style="flex:1;overflow:auto;font-size:0.65rem;line-height:1.5;color:#94a3b8;font-family:\'Courier New\',monospace;white-space:pre;max-height:calc(100vh - 12rem);background:rgba(0,0,0,0.3);padding:1rem;border-radius:0.5rem;"></pre>\n' +
+            '        <div style="margin-top:1rem"><button id="copy-btn" class="btn-action btn-copy">Copy Code</button></div>\n' +
+            '    </div>\n\n' +
+            '    <div id="instruction-overlay">Scroll to zoom &nbsp;&middot;&nbsp; Drag to orbit &nbsp;&middot;&nbsp; Double click to rebuild</div>\n\n' +
+            '    <script type="module">\n' +
+            '    import * as THREE from \'three\';\n\n' +
+            '    const PARTICLE_COUNT = 2500;\n    const BUILDING_COUNT = 900;\n    const CITY_SIZE = 500;\n    const DEBRIS_MAX = 200;\n    const SHAKE_RADIUS = 40;\n\n' +
+            '    const config = { rotSpeed: ' + config.rotSpeed + ', moveSpeed: ' + config.moveSpeed + ', radius: ' + config.radius + ', skyColor: \'' + sH + '\', buildingColor: \'' + bH + '\' };\n\n' +
+            '    let scene, camera, renderer, clock;\n    let tornadoGroup, tornadoPoints, debrisRing;\n    let buildings = [], debrisPool = [], flashLight;\n    let destroyedCount = 0;\n    let randomDestructTimer = 0, nextRandomInterval = 3;\n' +
+            '    const state = { tornadoPos: new THREE.Vector3(), targetPos: new THREE.Vector3(), time: 0 };\n' +
+            '    const cam = { distance: 90, azimuth: 0, elevation: 0.45, isDragging: false, lastX: 0, lastY: 0, lastPinchDist: null };\n' +
+            '    const _targetCamPos = new THREE.Vector3();\n    const _dummy = new THREE.Object3D();\n\n' +
+            '    function updateIntegrityHUD() { const pct = Math.max(0, Math.floor(100 - (destroyedCount / BUILDING_COUNT) * 100)); document.getElementById(\'integrity-stat\').innerText = pct + \'%\'; }\n' +
+            '    function updateCodePanel() { const el = document.getElementById(\'code-display\'); if (el) el.textContent = generateCode(); }\n\n' +
+            '    ' + selfFn + '\n\n' +
+            '    function init() {\n' +
+            '        scene = new THREE.Scene(); scene.background = new THREE.Color(config.skyColor); scene.fog = new THREE.FogExp2(new THREE.Color(config.skyColor), 0.004);\n' +
+            '        camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000); camera.position.set(0, 40, 90);\n' +
+            '        renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setSize(innerWidth, innerHeight); renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.shadowMap.enabled = true;\n' +
+            '        document.getElementById(\'c\').appendChild(renderer.domElement);\n' +
+            '        clock = new THREE.Clock();\n' +
+            '        createLights(); createGround(); createCity(); createTornado(); createDebrisPool(); setupEvents(); animate();\n' +
+            '    }\n\n' +
+            '    function createLights() {\n' +
+            '        scene.add(new THREE.AmbientLight(0x404040, 0.5));\n' +
+            '        const dl = new THREE.DirectionalLight(0x8899ff, 1); dl.position.set(50, 100, 50); dl.castShadow = true;\n' +
+            '        dl.shadow.mapSize.width = dl.shadow.mapSize.height = 2048; dl.shadow.camera.left = dl.shadow.camera.bottom = -150; dl.shadow.camera.right = dl.shadow.camera.top = 150;\n' +
+            '        scene.add(dl);\n' +
+            '        flashLight = new THREE.PointLight(0xffffff, 0, 600); flashLight.position.set(0, 100, 0); scene.add(flashLight);\n' +
+            '    }\n\n' +
+            '    function createGround() {\n' +
+            '        const g = new THREE.Mesh(new THREE.PlaneGeometry(CITY_SIZE + 200, CITY_SIZE + 200), new THREE.MeshStandardMaterial({ color: 0x080808, roughness: 1 }));\n' +
+            '        g.rotation.x = -Math.PI / 2; g.receiveShadow = true; scene.add(g);\n' +
+            '    }\n\n' +
+            '    function createCity() {\n' +
+            '        buildings.forEach(b => scene.remove(b)); buildings = []; destroyedCount = 0; updateIntegrityHUD();\n' +
+            '        for (let i = 0; i < BUILDING_COUNT; i++) {\n' +
+            '            const w = 2 + Math.random() * 4, h = 5 + Math.random() * 20, d = 2 + Math.random() * 4;\n' +
+            '            const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(config.buildingColor), roughness: 0.7, metalness: 0.2 });\n' +
+            '            if (Math.random() > 0.6) { mat.emissive = new THREE.Color(0xf1c40f); mat.emissiveIntensity = 0.2 + Math.random() * 0.3; }\n' +
+            '            const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);\n' +
+            '            b.position.set((Math.random() - 0.5) * CITY_SIZE, h / 2, (Math.random() - 0.5) * CITY_SIZE);\n' +
+            '            b.castShadow = b.receiveShadow = true;\n' +
+            '            b.userData = { originalPos: b.position.clone(), destroyed: false, rotV: new THREE.Vector3((Math.random()-0.5),(Math.random()-0.5),(Math.random()-0.5)).multiplyScalar(0.05) };\n' +
+            '            buildings.push(b); scene.add(b);\n' +
+            '        }\n    }\n\n' +
+            '    function createTornado() {\n' +
+            '        if (tornadoGroup) scene.remove(tornadoGroup);\n' +
+            '        const geo = new THREE.BufferGeometry();\n' +
+            '        const pos = new Float32Array(PARTICLE_COUNT * 3);\n' +
+            '        for (let i = 0; i < PARTICLE_COUNT; i++) { const angle = Math.random() * Math.PI * 2, r = (i / PARTICLE_COUNT) * 15, h = (i / PARTICLE_COUNT) * 60; pos[i*3] = Math.cos(angle)*r; pos[i*3+1] = h; pos[i*3+2] = Math.sin(angle)*r; }\n' +
+            '        geo.setAttribute(\'position\', new THREE.BufferAttribute(pos, 3));\n' +
+            '        tornadoPoints = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x64748b, size: 0.4, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));\n' +
+            '        tornadoPoints.add(new THREE.PointLight(0x4444ff, 2, 40));\n' +
+            '        tornadoGroup = new THREE.Group(); tornadoGroup.add(tornadoPoints); scene.add(tornadoGroup);\n' +
+            '        const dbGeo = new THREE.IcosahedronGeometry(0.5, 0);\n' +
+            '        debrisRing = new THREE.InstancedMesh(dbGeo, new THREE.MeshLambertMaterial({ color: 0x334155 }), 200);\n' +
+            '        const m4 = new THREE.Matrix4(); for (let i = 0; i < 200; i++) { m4.setPosition(0, -100, 0); debrisRing.setMatrixAt(i, m4); }\n' +
+            '        scene.add(debrisRing);\n    }\n\n' +
+            '    function createDebrisPool() {\n' +
+            '        const geo = new THREE.DodecahedronGeometry(0.5, 0), mat = new THREE.MeshLambertMaterial({ color: 0x444444 });\n' +
+            '        for (let i = 0; i < DEBRIS_MAX; i++) { const d = new THREE.Mesh(geo, mat); d.visible = false; d.userData = { active: false, velocity: new THREE.Vector3(), life: 0 }; scene.add(d); debrisPool.push(d); }\n' +
+            '    }\n\n' +
+            '    function spawnDebris(pos) {\n' +
+            '        const d = debrisPool.find(x => !x.userData.active); if (!d) return;\n' +
+            '        d.visible = true; d.userData.active = true; d.position.copy(pos); d.userData.life = 1;\n' +
+            '        d.userData.velocity.set((Math.random()-0.5)*20, 10+Math.random()*15, (Math.random()-0.5)*20);\n' +
+            '    }\n\n' +
+            '    function setupEvents() {\n' +
+            '        window.addEventListener(\'resize\', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });\n' +
+            '        const cv = renderer.domElement;\n' +
+            '        cv.addEventListener(\'wheel\', (e) => { e.preventDefault(); cam.distance += e.deltaY * (e.ctrlKey ? 0.3 : 0.1); cam.distance = Math.max(20, Math.min(250, cam.distance)); }, { passive: false });\n' +
+            '        cv.addEventListener(\'mousedown\', (e) => { cam.isDragging = true; cam.lastX = e.clientX; cam.lastY = e.clientY; });\n' +
+            '        cv.addEventListener(\'mousemove\', (e) => { if (!cam.isDragging) return; cam.azimuth += (e.clientX - cam.lastX) * 0.005; cam.elevation = Math.max(0.1, Math.min(1.4, cam.elevation + (e.clientY - cam.lastY) * 0.005)); cam.lastX = e.clientX; cam.lastY = e.clientY; });\n' +
+            '        window.addEventListener(\'mouseup\', () => { cam.isDragging = false; });\n' +
+            '        cv.addEventListener(\'touchstart\', (e) => { e.preventDefault(); if (e.touches.length === 2) { const dx = e.touches[0].clientX - e.touches[1].clientX, dy = e.touches[0].clientY - e.touches[1].clientY; cam.lastPinchDist = Math.sqrt(dx*dx+dy*dy); cam.isDragging = false; } else { cam.isDragging = true; cam.lastX = e.touches[0].clientX; cam.lastY = e.touches[0].clientY; cam.lastPinchDist = null; } }, { passive: false });\n' +
+            '        cv.addEventListener(\'touchmove\', (e) => { e.preventDefault(); if (e.touches.length === 2 && cam.lastPinchDist !== null) { const dx = e.touches[0].clientX - e.touches[1].clientX, dy = e.touches[0].clientY - e.touches[1].clientY, dist = Math.sqrt(dx*dx+dy*dy); cam.distance = Math.max(20, Math.min(250, cam.distance + (cam.lastPinchDist - dist) * 0.3)); cam.lastPinchDist = dist; } else if (e.touches.length === 1 && cam.isDragging) { cam.azimuth += (e.touches[0].clientX - cam.lastX) * 0.005; cam.elevation = Math.max(0.1, Math.min(1.4, cam.elevation + (e.touches[0].clientY - cam.lastY) * 0.005)); cam.lastX = e.touches[0].clientX; cam.lastY = e.touches[0].clientY; } }, { passive: false });\n' +
+            '        cv.addEventListener(\'touchend\', () => { cam.isDragging = false; cam.lastPinchDist = null; });\n' +
+            '        const toggle = document.getElementById(\'toggle-ui\');\n' +
+            '        const controls = document.getElementById(\'controls\');\n' +
+            '        const codePanel = document.getElementById(\'code-panel\');\n' +
+            '        const toggleCode = document.getElementById(\'toggle-code\');\n' +
+            '        toggle.addEventListener(\'click\', () => { controls.classList.toggle(\'collapsed\'); if (!controls.classList.contains(\'collapsed\')) codePanel.classList.add(\'collapsed\'); });\n' +
+            '        toggleCode.addEventListener(\'click\', () => { codePanel.classList.toggle(\'collapsed\'); if (!codePanel.classList.contains(\'collapsed\')) { controls.classList.add(\'collapsed\'); updateCodePanel(); } });\n' +
+            '        document.getElementById(\'toggle-stats\').addEventListener(\'click\', () => { document.getElementById(\'stats-panel\').classList.toggle(\'stats-hidden\'); });\n' +
+            '        document.getElementById(\'copy-btn\').addEventListener(\'click\', () => { navigator.clipboard.writeText(document.getElementById(\'code-display\').textContent); const btn = document.getElementById(\'copy-btn\'); btn.textContent = \'\u2713 Copied!\'; setTimeout(() => { btn.textContent = \'Copy Code\'; }, 2000); });\n' +
+            '        document.getElementById(\'title-input\').addEventListener(\'input\', (e) => { document.querySelector(\'.title-glitch\').textContent = e.target.value || \'MAELSTROM\'; updateCodePanel(); });\n' +
+            '        document.getElementById(\'speed-slider\').addEventListener(\'input\', (e) => { const val = +e.target.value; document.getElementById(\'speed-val\').innerText = val + \'%\'; config.rotSpeed = 0.01 + (val / 100) * 0.15; config.moveSpeed = 2 + (val / 100) * 20; document.getElementById(\'wind-stat\').innerHTML = Math.floor(160 + val * 2.4) + \'<span style="font-size:0.75rem;margin-left:0.25rem">km/h</span>\'; updateCodePanel(); });\n' +
+            '        document.getElementById(\'radius-slider\').addEventListener(\'input\', (e) => { config.radius = parseFloat(e.target.value); document.getElementById(\'radius-val\').innerText = config.radius + \'m\'; updateCodePanel(); });\n' +
+            '        document.getElementById(\'sky-color\').addEventListener(\'input\', (e) => { const col = new THREE.Color(e.target.value); scene.background = col.clone(); scene.fog.color = col.clone(); updateCodePanel(); });\n' +
+            '        document.getElementById(\'building-color\').addEventListener(\'input\', (e) => { const col = new THREE.Color(e.target.value); buildings.forEach(b => { if (!b.userData.destroyed) b.material.color.copy(col); }); updateCodePanel(); });\n' +
+            '        document.getElementById(\'reset-btn\').addEventListener(\'click\', createCity);\n' +
+            '        window.addEventListener(\'dblclick\', createCity);\n' +
+            '    }\n\n' +
+            '    function triggerLightning() {\n' +
+            '        if (Math.random() > 0.992) { const f = document.getElementById(\'flash\'); f.style.opacity = \'0.8\'; setTimeout(() => { f.style.opacity = \'0\'; }, 50); setTimeout(() => { f.style.opacity = \'0.4\'; setTimeout(() => { f.style.opacity = \'0\'; }, 100); }, 150); flashLight.intensity = 5000; flashLight.position.x = state.tornadoPos.x + (Math.random()-0.5)*200; flashLight.position.z = state.tornadoPos.z + (Math.random()-0.5)*200; }\n' +
+            '        flashLight.intensity *= 0.92;\n' +
+            '    }\n\n' +
+            '    function animate() {\n' +
+            '        requestAnimationFrame(animate);\n' +
+            '        const dt = clock.getDelta(); state.time += dt; const t = state.time;\n' +
+            '        const moveX = Math.sin(t * 0.2) * 80 + Math.cos(t * 0.5) * 20;\n' +
+            '        const moveZ = Math.cos(t * 0.3) * 80 + Math.sin(t * 0.4) * 20;\n' +
+            '        state.targetPos.x = moveX * (config.moveSpeed / 10);\n' +
+            '        state.targetPos.z = moveZ * (config.moveSpeed / 10);\n' +
+            '        state.tornadoPos.lerp(state.targetPos, 0.08);\n' +
+            '        tornadoGroup.position.set(state.tornadoPos.x, 0, state.tornadoPos.z);\n' +
+            '        const pos = tornadoPoints.geometry.attributes.position.array;\n' +
+            '        for (let i = 0; i < PARTICLE_COUNT; i++) { const idx = i*3, tx = pos[idx], tz = pos[idx+2], angle = config.rotSpeed + (i/PARTICLE_COUNT)*0.05; pos[idx] = tx*Math.cos(angle) - tz*Math.sin(angle); pos[idx+2] = tx*Math.sin(angle) + tz*Math.cos(angle); pos[idx] += Math.sin(t*2+i)*0.05; pos[idx+2] += Math.cos(t*2+i)*0.05; }\n' +
+            '        tornadoPoints.geometry.attributes.position.needsUpdate = true;\n' +
+            '        for (let i = 0; i < 200; i++) { const a = (t*4)+(i*0.2), r = 5+Math.random()*config.radius; _dummy.position.set(Math.cos(a)*r, Math.random()*5, Math.sin(a)*r); _dummy.rotation.set(t*i,t,i); _dummy.updateMatrix(); debrisRing.setMatrixAt(i, _dummy.matrix); }\n' +
+            '        debrisRing.instanceMatrix.needsUpdate = true;\n' +
+            '        randomDestructTimer += dt;\n' +
+            '        if (randomDestructTimer >= nextRandomInterval) { randomDestructTimer = 0; nextRandomInterval = 2 + Math.random() * 4; const wideZone = config.radius * 3; const candidates = buildings.filter(b => { if (b.userData.destroyed || !b.visible) return false; const d = new THREE.Vector2(b.position.x, b.position.z).distanceTo(new THREE.Vector2(state.tornadoPos.x, state.tornadoPos.z)); return d < wideZone && d > config.radius; }); const count = 1 + Math.floor(Math.random() * 2); for (let k = 0; k < Math.min(count, candidates.length); k++) { const idx = Math.floor(Math.random() * candidates.length); const b = candidates.splice(idx, 1)[0]; b.userData.destroyed = true; b.material.emissiveIntensity = 0; b.material.color.lerp(new THREE.Color(0x111111), 0.5); destroyedCount++; updateIntegrityHUD(); for (let j = 0; j < 3; j++) spawnDebris(new THREE.Vector3(b.position.x, 2, b.position.z)); } }\n' +
+            '        buildings.forEach(b => { if (b.userData.destroyed) { b.position.y -= dt*2; b.rotation.x += b.userData.rotV.x; b.rotation.z += b.userData.rotV.z; b.scale.multiplyScalar(0.98); if (b.scale.x < 0.05) b.visible = false; return; } const dist = new THREE.Vector2(b.position.x, b.position.z).distanceTo(new THREE.Vector2(state.tornadoPos.x, state.tornadoPos.z)); if (dist < config.radius) { b.userData.destroyed = true; b.material.emissiveIntensity = 0; b.material.color.lerp(new THREE.Color(0x111111), 0.5); destroyedCount++; updateIntegrityHUD(); for (let j = 0; j < 5; j++) spawnDebris(new THREE.Vector3(b.position.x, 2, b.position.z)); } else if (dist < SHAKE_RADIUS) { const intensity = (1 - dist/SHAKE_RADIUS)*0.5; b.position.x = b.userData.originalPos.x + (Math.random()-0.5)*intensity; b.position.z = b.userData.originalPos.z + (Math.random()-0.5)*intensity; } else { b.position.x = b.userData.originalPos.x; b.position.z = b.userData.originalPos.z; } });\n' +
+            '        debrisPool.forEach(d => { if (!d.userData.active) return; d.position.addScaledVector(d.userData.velocity, dt); d.userData.velocity.y -= 9.8*dt; d.rotation.x += 0.1; d.userData.life -= dt*0.5; if (d.position.y < 0 || d.userData.life <= 0) { d.userData.active = false; d.visible = false; } });\n' +
+            '        const stx = state.tornadoPos.x, stz = state.tornadoPos.z;\n' +
+            '        _targetCamPos.set(stx + cam.distance*Math.sin(cam.azimuth)*Math.cos(cam.elevation), cam.distance*Math.sin(cam.elevation), stz + cam.distance*Math.cos(cam.azimuth)*Math.cos(cam.elevation));\n' +
+            '        camera.position.lerp(_targetCamPos, 0.05);\n' +
+            '        const camDist = camera.position.distanceTo(tornadoGroup.position);\n' +
+            '        if (camDist < 120) { const shake = (1 - camDist/120)*0.4; camera.position.x += (Math.random()-0.5)*shake; camera.position.y += (Math.random()-0.5)*shake; }\n' +
+            '        camera.lookAt(stx, 10, stz);\n' +
+            '        triggerLightning();\n' +
+            '        renderer.render(scene, camera);\n' +
+            '    }\n\n' +
+            '    init();\n' +
+            '    </' + 'script>\n</body>\n</html>';
+    }
+
+    function init() {
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(config.skyColor);
+        scene.fog = new THREE.FogExp2(new THREE.Color(config.skyColor), 0.004);
+        camera = new THREE.PerspectiveCamera(75, innerWidth / innerHeight, 0.1, 1000);
+        camera.position.set(0, 40, 90);
+        renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(innerWidth, innerHeight);
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        document.getElementById('c').appendChild(renderer.domElement);
+        clock = new THREE.Clock();
+        createLights(); createGround(); createCity(); createTornado(); createDebrisPool(); createDustClouds(); setupEvents(); animate();
+    }
+
+    function createLights() {
+        scene.add(new THREE.AmbientLight(0x404040, 0.5));
+        const dl = new THREE.DirectionalLight(0x8899ff, 1);
+        dl.position.set(50, 100, 50); dl.castShadow = true;
+        dl.shadow.mapSize.width = dl.shadow.mapSize.height = 2048;
+        dl.shadow.camera.left = dl.shadow.camera.bottom = -150;
+        dl.shadow.camera.right = dl.shadow.camera.top = 150;
+        scene.add(dl);
+        flashLight = new THREE.PointLight(0xffffff, 0, 600);
+        flashLight.position.set(0, 100, 0);
+        scene.add(flashLight);
+    }
+
+    function createGround() {
+        const g = new THREE.Mesh(
+            new THREE.PlaneGeometry(CITY_SIZE + 200, CITY_SIZE + 200),
+            new THREE.MeshStandardMaterial({ color: 0x080808, roughness: 1 })
+        );
+        g.rotation.x = -Math.PI / 2; g.receiveShadow = true; scene.add(g);
+    }
+
+    function createCity() {
+        buildings.forEach(b => scene.remove(b));
+        buildings = []; destroyedCount = 0; updateIntegrityHUD();
+        for (let i = 0; i < BUILDING_COUNT; i++) {
+            const w = 2 + Math.random() * 4, h = 5 + Math.random() * 20, d = 2 + Math.random() * 4;
+            const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(config.buildingColor), roughness: 0.7, metalness: 0.2 });
+            if (Math.random() > 0.6) { mat.emissive = new THREE.Color(0xf1c40f); mat.emissiveIntensity = 0.2 + Math.random() * 0.3; }
+            const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+            b.position.set((Math.random() - 0.5) * CITY_SIZE, h / 2, (Math.random() - 0.5) * CITY_SIZE);
+            b.castShadow = b.receiveShadow = true;
+            b.userData = { originalPos: b.position.clone(), destroyed: false, rotV: new THREE.Vector3((Math.random() - 0.5), (Math.random() - 0.5), (Math.random() - 0.5)).multiplyScalar(0.05) };
+            buildings.push(b); scene.add(b);
+        }
+    }
+
+    function createTornado() {
+        if (tornadoGroup) scene.remove(tornadoGroup);
+        const geo = new THREE.BufferGeometry();
+        const pos = new Float32Array(PARTICLE_COUNT * 3);
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+            const angle = Math.random() * Math.PI * 2, r = (i / PARTICLE_COUNT) * 15, h = (i / PARTICLE_COUNT) * 60;
+            pos[i * 3] = Math.cos(angle) * r; pos[i * 3 + 1] = h; pos[i * 3 + 2] = Math.sin(angle) * r;
+        }
+        geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+        tornadoPoints = new THREE.Points(geo, new THREE.PointsMaterial({ color: 0x64748b, size: 0.4, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false }));
+        tornadoPoints.add(new THREE.PointLight(0x4444ff, 2, 40));
+        tornadoGroup = new THREE.Group(); tornadoGroup.add(tornadoPoints); scene.add(tornadoGroup);
+        const dbGeo = new THREE.IcosahedronGeometry(0.5, 0);
+        debrisRing = new THREE.InstancedMesh(dbGeo, new THREE.MeshLambertMaterial({ color: 0x334155 }), 200);
+        const m4 = new THREE.Matrix4();
+        for (let i = 0; i < 200; i++) { m4.setPosition(0, -100, 0); debrisRing.setMatrixAt(i, m4); }
+        scene.add(debrisRing);
+    }
+
+    function createDebrisPool() {
+        const geo = new THREE.DodecahedronGeometry(0.5, 0), mat = new THREE.MeshLambertMaterial({ color: 0x444444 });
+        for (let i = 0; i < DEBRIS_MAX; i++) {
+            const d = new THREE.Mesh(geo, mat); d.visible = false;
+            d.userData = { active: false, velocity: new THREE.Vector3(), life: 0 };
+            scene.add(d); debrisPool.push(d);
+        }
+    }
+
+    function spawnDebris(pos) {
+        const d = debrisPool.find(x => !x.userData.active); if (!d) return;
+        d.visible = true; d.userData.active = true; d.position.copy(pos); d.userData.life = 1;
+        d.userData.velocity.set((Math.random() - 0.5) * 20, 10 + Math.random() * 15, (Math.random() - 0.5) * 20);
+    }
+
+    function createDustClouds() {
+        for (let i = 0; i < BASE_DUST_COUNT; i++) { baseDustAngles[i] = Math.random() * Math.PI * 2; baseDustRadii[i] = 0.3 + Math.random() * 0.7; }
+        for (let i = 0; i < TOP_DUST_COUNT; i++) { topDustAngles[i] = Math.random() * Math.PI * 2; topDustRadii[i] = 0.3 + Math.random() * 0.7; }
+        baseDustGeo = new THREE.BufferGeometry();
+        baseDustGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(BASE_DUST_COUNT * 3), 3));
+        baseDustCloud = new THREE.Points(baseDustGeo, new THREE.PointsMaterial({ color: 0x8b6914, size: 2.0, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false }));
+        scene.add(baseDustCloud);
+        topDustGeo = new THREE.BufferGeometry();
+        topDustGeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(TOP_DUST_COUNT * 3), 3));
+        topDustCloud = new THREE.Points(topDustGeo, new THREE.PointsMaterial({ color: 0x94a3b8, size: 3.0, transparent: true, opacity: 0.20, blending: THREE.AdditiveBlending, depthWrite: false }));
+        scene.add(topDustCloud);
+    }
+
+    function setupEvents() {
+        window.addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+        const cv = renderer.domElement;
+        cv.addEventListener('wheel', (e) => { e.preventDefault(); cam.distance += e.deltaY * (e.ctrlKey ? 0.3 : 0.1); cam.distance = Math.max(20, Math.min(250, cam.distance)); }, { passive: false });
+        cv.addEventListener('mousedown', (e) => { cam.isDragging = true; cam.lastX = e.clientX; cam.lastY = e.clientY; });
+        cv.addEventListener('mousemove', (e) => { if (!cam.isDragging) return; cam.azimuth += (e.clientX - cam.lastX) * 0.005; cam.elevation = Math.max(0.1, Math.min(1.4, cam.elevation + (e.clientY - cam.lastY) * 0.005)); cam.lastX = e.clientX; cam.lastY = e.clientY; });
+        window.addEventListener('mouseup', () => { cam.isDragging = false; });
+        cv.addEventListener('touchstart', (e) => { e.preventDefault(); if (e.touches.length === 2) { const dx = e.touches[0].clientX - e.touches[1].clientX, dy = e.touches[0].clientY - e.touches[1].clientY; cam.lastPinchDist = Math.sqrt(dx * dx + dy * dy); cam.isDragging = false; } else { cam.isDragging = true; cam.lastX = e.touches[0].clientX; cam.lastY = e.touches[0].clientY; cam.lastPinchDist = null; } }, { passive: false });
+        cv.addEventListener('touchmove', (e) => { e.preventDefault(); if (e.touches.length === 2 && cam.lastPinchDist !== null) { const dx = e.touches[0].clientX - e.touches[1].clientX, dy = e.touches[0].clientY - e.touches[1].clientY, dist = Math.sqrt(dx * dx + dy * dy); cam.distance = Math.max(20, Math.min(250, cam.distance + (cam.lastPinchDist - dist) * 0.3)); cam.lastPinchDist = dist; } else if (e.touches.length === 1 && cam.isDragging) { cam.azimuth += (e.touches[0].clientX - cam.lastX) * 0.005; cam.elevation = Math.max(0.1, Math.min(1.4, cam.elevation + (e.touches[0].clientY - cam.lastY) * 0.005)); cam.lastX = e.touches[0].clientX; cam.lastY = e.touches[0].clientY; } }, { passive: false });
+        cv.addEventListener('touchend', () => { cam.isDragging = false; cam.lastPinchDist = null; });
+
+        const toggle = document.getElementById('toggle-ui');
+        const controls = document.getElementById('controls');
+        const codePanel = document.getElementById('code-panel');
+        const toggleCode = document.getElementById('toggle-code');
+        toggle.addEventListener('click', () => { controls.classList.toggle('collapsed'); if (!controls.classList.contains('collapsed')) codePanel.classList.add('collapsed'); });
+        toggleCode.addEventListener('click', () => { codePanel.classList.toggle('collapsed'); if (!codePanel.classList.contains('collapsed')) { controls.classList.add('collapsed'); updateCodePanel(); } });
+        document.getElementById('toggle-stats').addEventListener('click', () => { document.getElementById('stats-panel').classList.toggle('stats-hidden'); });
+        document.getElementById('copy-btn').addEventListener('click', () => { navigator.clipboard.writeText(document.getElementById('code-display').textContent); const btn = document.getElementById('copy-btn'); btn.textContent = '✓ Copied!'; setTimeout(() => { btn.textContent = 'Copy Code'; }, 2000); });
+        document.getElementById('title-input').addEventListener('input', (e) => { document.querySelector('.title-glitch').textContent = e.target.value || 'MAELSTROM'; updateCodePanel(); });
+
+        document.getElementById('speed-slider').addEventListener('input', (e) => {
+            const val = +e.target.value;
+            document.getElementById('speed-val').innerText = val + '%';
+            config.rotSpeed = 0.01 + (val / 100) * 0.15;
+            config.moveSpeed = 2 + (val / 100) * 20;
+            document.getElementById('wind-stat').innerHTML = Math.floor(160 + val * 2.4) + '<span style="font-size:0.75rem;margin-left:0.25rem">km/h</span>';
+        });
+        document.getElementById('radius-slider').addEventListener('input', (e) => {
+            config.radius = parseFloat(e.target.value);
+            document.getElementById('radius-val').innerText = config.radius + 'm';
+        });
+        document.getElementById('sky-color').addEventListener('input', (e) => {
+            const col = new THREE.Color(e.target.value);
+            scene.background = col.clone(); scene.fog.color = col.clone();
+        });
+        document.getElementById('building-color').addEventListener('input', (e) => {
+            const col = new THREE.Color(e.target.value);
+            buildings.forEach(b => { if (!b.userData.destroyed) b.material.color.copy(col); });
+        });
+        document.getElementById('reset-btn').addEventListener('click', createCity);
+        window.addEventListener('dblclick', createCity);
+    }
+
+    function triggerLightning() {
+        if (Math.random() > 0.992) {
+            const f = document.getElementById('flash');
+            f.style.opacity = '0.8'; setTimeout(() => { f.style.opacity = '0'; }, 50);
+            setTimeout(() => { f.style.opacity = '0.4'; setTimeout(() => { f.style.opacity = '0'; }, 100); }, 150);
+            flashLight.intensity = 5000;
+            flashLight.position.x = state.tornadoPos.x + (Math.random() - 0.5) * 200;
+            flashLight.position.z = state.tornadoPos.z + (Math.random() - 0.5) * 200;
+        }
+        flashLight.intensity *= 0.92;
+    }
+
+    function animate() {
+        requestAnimationFrame(animate);
+        const dt = clock.getDelta(); state.time += dt; const t = state.time;
+        const moveX = Math.sin(t * 0.2) * 80 + Math.cos(t * 0.5) * 20;
+        const moveZ = Math.cos(t * 0.3) * 80 + Math.sin(t * 0.4) * 20;
+        state.targetPos.x = moveX * (config.moveSpeed / 10);
+        state.targetPos.z = moveZ * (config.moveSpeed / 10);
+        state.tornadoPos.lerp(state.targetPos, 0.08);
+        tornadoGroup.position.set(state.tornadoPos.x, 0, state.tornadoPos.z);
+        const pos = tornadoPoints.geometry.attributes.position.array;
+        for (let i = 0; i < PARTICLE_COUNT; i++) {
+            const idx = i * 3, tx = pos[idx], tz = pos[idx + 2], angle = config.rotSpeed + (i / PARTICLE_COUNT) * 0.05;
+            pos[idx] = tx * Math.cos(angle) - tz * Math.sin(angle);
+            pos[idx + 2] = tx * Math.sin(angle) + tz * Math.cos(angle);
+            pos[idx] += Math.sin(t * 2 + i) * 0.05; pos[idx + 2] += Math.cos(t * 2 + i) * 0.05;
+        }
+        tornadoPoints.geometry.attributes.position.needsUpdate = true;
+        for (let i = 0; i < 200; i++) {
+            const a = (t * 4) + (i * 0.2), r = 5 + Math.random() * config.radius;
+            _dummy.position.set(Math.cos(a) * r, Math.random() * 5, Math.sin(a) * r);
+            _dummy.rotation.set(t * i, t, i); _dummy.updateMatrix(); debrisRing.setMatrixAt(i, _dummy.matrix);
+        }
+        debrisRing.instanceMatrix.needsUpdate = true;
+        randomDestructTimer += dt;
+        if (randomDestructTimer >= nextRandomInterval) {
+            randomDestructTimer = 0; nextRandomInterval = 2 + Math.random() * 4;
+            const wideZone = config.radius * 3;
+            const candidates = buildings.filter(b => { if (b.userData.destroyed || !b.visible) return false; const d = new THREE.Vector2(b.position.x, b.position.z).distanceTo(new THREE.Vector2(state.tornadoPos.x, state.tornadoPos.z)); return d < wideZone && d > config.radius; });
+            const count = 1 + Math.floor(Math.random() * 2);
+            for (let k = 0; k < Math.min(count, candidates.length); k++) { const idx = Math.floor(Math.random() * candidates.length); const b = candidates.splice(idx, 1)[0]; b.userData.destroyed = true; b.material.emissiveIntensity = 0; b.material.color.lerp(new THREE.Color(0x111111), 0.5); destroyedCount++; updateIntegrityHUD(); for (let j = 0; j < 3; j++) spawnDebris(new THREE.Vector3(b.position.x, 2, b.position.z)); }
+        }
+        buildings.forEach(b => {
+            if (b.userData.destroyed) { b.position.y -= dt * 2; b.rotation.x += b.userData.rotV.x; b.rotation.z += b.userData.rotV.z; b.scale.multiplyScalar(0.98); if (b.scale.x < 0.05) b.visible = false; return; }
+            const dist = new THREE.Vector2(b.position.x, b.position.z).distanceTo(new THREE.Vector2(state.tornadoPos.x, state.tornadoPos.z));
+            if (dist < config.radius) { b.userData.destroyed = true; b.material.emissiveIntensity = 0; b.material.color.lerp(new THREE.Color(0x111111), 0.5); destroyedCount++; updateIntegrityHUD(); for (let j = 0; j < 5; j++) spawnDebris(new THREE.Vector3(b.position.x, 2, b.position.z)); }
+            else if (dist < SHAKE_RADIUS) { const intensity = (1 - dist / SHAKE_RADIUS) * 0.5; b.position.x = b.userData.originalPos.x + (Math.random() - 0.5) * intensity; b.position.z = b.userData.originalPos.z + (Math.random() - 0.5) * intensity; }
+            else { b.position.x = b.userData.originalPos.x; b.position.z = b.userData.originalPos.z; }
+        });
+        debrisPool.forEach(d => { if (!d.userData.active) return; d.position.addScaledVector(d.userData.velocity, dt); d.userData.velocity.y -= 9.8 * dt; d.rotation.x += 0.1; d.userData.life -= dt * 0.5; if (d.position.y < 0 || d.userData.life <= 0) { d.userData.active = false; d.visible = false; } });
+        const stx = state.tornadoPos.x, stz = state.tornadoPos.z;
+        const bdArr = baseDustGeo.attributes.position.array;
+        for (let i = 0; i < BASE_DUST_COUNT; i++) { const a = baseDustAngles[i] + t * 0.3; const r = baseDustRadii[i] * config.radius * 1.5; bdArr[i*3] = stx + Math.cos(a)*r; bdArr[i*3+1] = (i%5)*0.8 + Math.sin(t*1.5+i*0.7)*0.4; bdArr[i*3+2] = stz + Math.sin(a)*r; }
+        baseDustGeo.attributes.position.needsUpdate = true;
+        const tdArr = topDustGeo.attributes.position.array;
+        for (let i = 0; i < TOP_DUST_COUNT; i++) { const a = topDustAngles[i] + t * 0.2; const r = topDustRadii[i] * config.radius * 1.8; tdArr[i*3] = stx + Math.cos(a)*r; tdArr[i*3+1] = 57 + (i%7) + Math.sin(t*0.5+i*0.9)*1.0; tdArr[i*3+2] = stz + Math.sin(a)*r; }
+        topDustGeo.attributes.position.needsUpdate = true;
+        _targetCamPos.set(stx + cam.distance * Math.sin(cam.azimuth) * Math.cos(cam.elevation), cam.distance * Math.sin(cam.elevation), stz + cam.distance * Math.cos(cam.azimuth) * Math.cos(cam.elevation));
+        camera.position.lerp(_targetCamPos, 0.05);
+        const camDist = camera.position.distanceTo(tornadoGroup.position);
+        if (camDist < 120) { const shake = (1 - camDist / 120) * 0.4; camera.position.x += (Math.random() - 0.5) * shake; camera.position.y += (Math.random() - 0.5) * shake; }
+        camera.lookAt(stx, 10, stz);
+        triggerLightning();
+        renderer.render(scene, camera);
+    }
+
+    init();
+    </script>
+</body>
+</html>
